@@ -1,0 +1,19 @@
+{
+  "empresa": { "nombre": "Ferretería López S.A.", "nombreCorto": "Ferretería López", "id": "ferreteria-lopez" },
+  "controlValores": false,
+  "regional": { "pais": "PY" },
+  "tema": { "primario": "#123B2C", "acento": "#D9480F" },
+  "firebase": {
+    "apiKey": "PEGAR",
+    "authDomain": "ferreteria-lopez.firebaseapp.com",
+    "projectId": "ferreteria-lopez",
+    "storageBucket": "ferreteria-lopez.appspot.com",
+    "messagingSenderId": "PEGAR",
+    "appId": "PEGAR"
+  },
+  "modulos": { "compras": false, "proveedores": true, "sectores": true, "reportes": true, "tomaInventario": true, "ajusteInventario": true, "activos": false },
+  "textos": {
+    "insumo": { "singular": "Producto", "plural": "Productos", "genero": "m" },
+    "sector": { "singular": "Departamento", "plural": "Departamentos", "genero": "m" }
+  }
+}

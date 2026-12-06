@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ficha</title>
+
+  <!-- manifest e íconos son propios de cada empresa: los genera tools/nueva-empresa.mjs en config/ -->
+  <link rel="manifest" href="config/manifest.json" />
+  <link rel="apple-touch-icon" href="config/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#101B33" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <style>
+    body { background: var(--bg); }
+    .ficha-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .ficha-card {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 2px 10px rgba(var(--primary-rgb, 16,27,51), 0.08);
+    }
+    .ficha-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .ficha-brand img { height: 24px; }
+    .ficha-brand span {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .ficha-titulo { font-size: 20px; font-weight: 700; margin: 0 0 4px 0; }
+    .ficha-fila {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+      gap: 12px;
+    }
+    .ficha-fila:last-child { border-bottom: none; }
+    .ficha-fila .label { color: var(--text-muted); }
+    .ficha-fila .valor { text-align: right; font-weight: 500; }
+    .ficha-desc {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .ficha-estado-msg {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="ficha-wrap">
+    <div class="ficha-card" id="contenido">
+      <div class="ficha-estado-msg" id="mensaje">Cargando...</div>
+    </div>
+  </div>
+
+  <!-- Firebase (compat), solo lectura pública de "ubicaciones" e "insumosFoto".
+       Se carga también Auth aunque esta página no pida login, para que
+       config-loader.js inicialice exactamente igual que en la app principal. -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="config/empresa.config.js"></script>
+  <script src="js/config-loader.js"></script>
+
+  <script>
+    // Red de seguridad: si algo falla ANTES de llegar a cargarFicha() (ej. un
+    // script externo que no carga), que se vea un aviso en vez de quedarse
+    // colgado en "Cargando..." para siempre sin ninguna pista de qué pasó.
+    window.addEventListener('error', (e) => {
+      const contenido = document.getElementById('contenido');
+      if (contenido && contenido.innerHTML.includes('Cargando')) {
+        contenido.innerHTML = `<div class="ficha-estado-msg">Ocurrió un error inesperado al cargar la página.<br><span style="font-family: var(--font-mono); font-size: 11px;">${e.message || ''}</span></div>`;
+      }
+    });
+
+    // Todo lo que llega de Firestore se escapa antes de meterlo en el HTML.
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function formatearFila(label, valor) {
+      if (!valor) return '';
+      return `<div class="ficha-fila"><span class="label">${esc(label)}</span><span class="valor">${esc(valor)}</span></div>`;
+    }
+
+    // Misma lógica que partesUbicacion() en app.js: Depósito → Piso → Rack → Fila → Columna
+    function filasUbicacion(u) {
+      const hab = (k) => CONFIG.ubicaciones.niveles[k] && CONFIG.ubicaciones.niveles[k].habilitado !== false;
+      let html = formatearFila(L.s('deposito'), u.depositoNombre);
+      ['piso', 'rack', 'fila', 'columna'].forEach((k) => { if (hab(k)) html += formatearFila(L.s(k), u[k + 'Nombre']); });
+      return html;
+    }
+
+    async function cargarFicha() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id');
+      const contenido = document.getElementById('contenido');
+
+      if (!moduloActivo('ubicaciones')) {
+        contenido.innerHTML = '<div class="ficha-estado-msg">Este módulo no está habilitado.</div>';
+        return;
+      }
+      if (!id) {
+        contenido.innerHTML = '<div class="ficha-estado-msg">Falta el código en el link (parámetro ?id=).</div>';
+        return;
+      }
+
+      try {
+        const snap = await db.collection('ubicaciones').doc(id).get();
+        if (!snap.exists) {
+          contenido.innerHTML = '<div class="ficha-estado-msg">No se encontró ningún registro con este código.</div>';
+          return;
+        }
+        const u = snap.data();
+
+        // Nombre y logo de empresa (documento público, sin datos sensibles).
+        let brandHtml = '<span class="mark" style="font-family: var(--font-mono); color: var(--accent); font-size:12px;">#</span>';
+        let nombreEmpresa = CONFIG.empresa.nombre;
+        try {
+          const confSnap = await db.collection('configuracion').doc('empresa').get();
+          if (confSnap.exists) {
+            const c = confSnap.data();
+            nombreEmpresa = c.nombreEmpresa || nombreEmpresa;
+            if (c.logoBase64) brandHtml = `<img src="${esc(c.logoBase64)}" alt="Logo" />`;
+          }
+        } catch (e) { /* si falla, seguimos sin logo */ }
+
+        // Foto del artículo: primero la miniatura (inmediata), después la grande.
+        let foto = u.articuloFotoMini || '';
+        try {
+          const fotoSnap = await db.collection('insumosFoto').doc(u.articuloId).get();
+          if (fotoSnap.exists && fotoSnap.data().foto) foto = fotoSnap.data().foto;
+        } catch (e) { /* nos quedamos con la miniatura */ }
+
+        document.title = `${u.articuloNombre} — ${nombreEmpresa}`;
+        const cantidad = u.cantidad != null ? `${u.cantidad} ${u.articuloUnidad || ''}` : '';
+
+        contenido.innerHTML = `
+          <div class="ficha-brand">${brandHtml}<span>${esc(nombreEmpresa)}</span></div>
+          ${foto ? `<img src="${esc(foto)}" alt="${esc(u.articuloNombre)}" style="width:100%;max-height:240px;object-fit:contain;background:#F5F6F8;border-radius:10px;margin-bottom:12px;" />` : ''}
+          <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color: var(--text-muted);">${esc(L.s('insumo'))}</div>
+          <h1 class="ficha-titulo">${esc(u.articuloNombre)}</h1>
+          <div style="font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">${esc(u.codigo)}</div>
+          <div style="margin-top:14px;">
+            ${filasUbicacion(u)}
+            ${formatearFila('Cantidad aquí', cantidad)}
+          </div>
+          ${u.descripcion ? `<div class="ficha-desc"><div style="font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color: var(--text-muted); margin-bottom:6px;">Observación</div>${esc(u.descripcion)}</div>` : ''}
+        `;
+      } catch (err) {
+        console.error('Error cargando la ficha:', err);
+        const codigo = err && err.code ? ` (${err.code})` : '';
+        contenido.innerHTML = `<div class="ficha-estado-msg">No se pudo cargar la ficha${codigo}.<br>Si el problema persiste, avisá al administrador del sistema.</div>`;
+      }
+    }
+
+    cargarFicha();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* no pasa nada si falla */ });
+    }
+  </script>
+</body>
+</html>

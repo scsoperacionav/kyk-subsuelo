@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Redirigiendo…</title>
+  <!-- Compatibilidad: hasta la v2.2 la ficha pública del QR era activo.html.
+       Desde la v2.3 es ubicacion.html. Si quedó algún QR viejo impreso, lo redirige. -->
+  <script>
+    location.replace('ubicacion.html' + location.search + location.hash);
+  </script>
+</head>
+<body>
+  <a href="ubicacion.html">Ir a la ficha</a>
+</body>
+</html>

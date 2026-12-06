@@ -1,0 +1,474 @@
+/* ---------- Tokens ----------
+   Valores por defecto. --sidebar, --accent y --accent-soft los pisa
+   js/config-loader.js con los colores de config/empresa.config.js (tema).
+   No hace falta editar este archivo por empresa. */
+:root {
+  --bg: #F3F4F7;
+  --surface: #FFFFFF;
+  --sidebar: #101B33;
+  --sidebar-text: #A9B4CC;
+  --sidebar-text-active: #FFFFFF;
+  --accent: #C77D14;
+  --accent-soft: #FBEBD6;
+  --danger: #B3402A;
+  --danger-soft: #F7E3DE;
+  --success: #2C7A50;
+  --success-soft: #DEEFE4;
+  --border: #E2E4EA;
+  --text: #171B24;
+  --text-muted: #6B7280;
+  --radius: 8px;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Layout ---------- */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 240px;
+  flex-shrink: 0;
+  background: var(--sidebar);
+  color: var(--sidebar-text);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 14px;
+  transition: width 0.15s ease, padding 0.15s ease;
+  overflow: hidden;
+}
+
+.sidebar.sidebar-colapsado {
+  width: 60px;
+  padding: 20px 8px;
+}
+
+.sidebar-toggle {
+  margin-left: auto;
+  background: none;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: var(--sidebar-text);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.sidebar-toggle:hover { background: rgba(255,255,255,0.08); }
+.sidebar-colapsado .sidebar-toggle { margin: 0 auto; }
+.sidebar-colapsado .nav-item { text-align: center; padding: 10px 0; font-family: var(--font-mono); }
+.sidebar-colapsado .sidebar-footer button { padding: 6px 0; }
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 22px 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  margin-bottom: 16px;
+}
+
+.sidebar-brand .mark {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 0.06em;
+}
+
+.sidebar-brand .name {
+  font-weight: 600;
+  font-size: 15px;
+  color: #fff;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  color: var(--sidebar-text);
+  cursor: pointer;
+  font-size: 14px;
+  margin-bottom: 2px;
+  transition: background 0.12s ease;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+}
+
+.nav-item:hover {
+  background: rgba(255,255,255,0.06);
+}
+
+.nav-item.active {
+  background: rgba(199,125,20,0.18);
+  color: var(--sidebar-text-active);
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  font-size: 12px;
+}
+
+.sidebar-footer .role-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(var(--accent-rgb, 199,125,20), 0.28);
+  color: #fff;
+  margin-top: 4px;
+}
+
+.sidebar-footer button {
+  margin-top: 10px;
+  background: none;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: var(--sidebar-text);
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 12px;
+  width: 100%;
+}
+.sidebar-footer button:hover { background: rgba(255,255,255,0.08); }
+
+.main {
+  flex: 1;
+  padding: 28px 36px;
+  max-width: 1200px;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  gap: 16px;
+}
+
+.page-header h1 {
+  font-size: 22px;
+  margin: 0 0 4px 0;
+  letter-spacing: -0.01em;
+}
+
+.page-header p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  padding: 9px 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.btn-primary { background: var(--sidebar); color: #fff; }
+.btn-primary:hover { filter: brightness(1.25); }
+
+.btn-accent { background: var(--accent); color: #fff; }
+.btn-accent:hover { filter: brightness(0.9); }
+
+.btn-outline { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn-outline:hover { background: #F8F9FB; }
+
+.btn-danger { background: var(--surface); color: var(--danger); border-color: var(--danger-soft); }
+.btn-danger:hover { background: var(--danger-soft); }
+
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- Cards / Surfaces ---------- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--sidebar);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+.stat-card.warn { border-left-color: var(--danger); }
+
+.stat-card .label {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.stat-card .value {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  margin-top: 4px;
+}
+
+/* ---------- Tables ---------- */
+.table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* Que la tabla no se comprima de más cuando hay muchas columnas: fuerza el
+   ancho mínimo y deja que .table-wrap se encargue del scroll horizontal. */
+.table-wrap table {
+  min-width: max-content;
+}
+
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+
+thead th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  background: #FAFAFC;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+tbody td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: #FAFAFC; }
+
+/* Fila de filtros por columna, dentro del thead (estilo "filtro de Excel") */
+.filter-row th {
+  background: #fff;
+  padding: 4px 8px 8px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.filter-row select, .filter-row input {
+  width: 100%;
+  font-size: 12px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-weight: 400;
+  text-transform: none;
+  color: var(--text);
+}
+
+.qty { font-family: var(--font-mono); }
+
+/* ---------- Badges / status tags (elemento distintivo: etiqueta de depósito) ---------- */
+.bin-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  border-left: 3px solid var(--success);
+  background: var(--success-soft);
+  color: #1f5c3b;
+}
+
+.bin-tag.low {
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+  color: #7a2c1c;
+}
+
+.bin-tag.mid {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+  color: #8a5610;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  background: #EEF0F5;
+  color: var(--text-muted);
+}
+
+/* ---------- Forms ---------- */
+.field { margin-bottom: 14px; }
+.field label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  margin-bottom: 5px;
+  color: var(--text);
+}
+.field input, .field select, .field textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 13.5px;
+  background: #fff;
+}
+.field .hint { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+.hint { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+
+/* ---------- Modal ---------- */
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(16,27,51,0.45);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 50;
+  padding: 20px;
+}
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px;
+}
+.modal.modal-wide { max-width: 800px; }
+.modal h2 { margin-top: 0; font-size: 17px; }
+.modal-actions {
+  display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;
+}
+
+/* ---------- Tabla de detalle editable (facturas de compra / salidas) ---------- */
+.detalle-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.detalle-table th {
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;
+  color: var(--text-muted); padding: 6px 6px; border-bottom: 1px solid var(--border);
+}
+.detalle-table td { padding: 5px 6px; vertical-align: top; }
+.detalle-table input, .detalle-table select {
+  width: 100%; padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
+}
+/* Ancho/alineación: se aplican tanto al th como al td, para que las columnas alineen */
+.detalle-table th.col-item, .detalle-table td.col-item { width: 34px; text-align: center; }
+.detalle-table th.col-cantidad, .detalle-table td.col-cantidad { width: 90px; }
+.detalle-table th.col-precio, .detalle-table td.col-precio { width: 110px; }
+.detalle-table th.col-subtotal, .detalle-table td.col-subtotal { width: 110px; white-space: nowrap; }
+.detalle-table th.col-quitar, .detalle-table td.col-quitar { width: 30px; text-align: center; }
+/* Estilo de dato: SOLO en las celdas del cuerpo, nunca en el encabezado */
+.detalle-table td.col-item { color: var(--text-muted); font-family: var(--font-mono); font-size: 12.5px; padding-top: 9px; }
+.detalle-table td.col-subtotal { font-family: var(--font-mono); font-size: 13px; padding-top: 9px; }
+.detalle-total-row {
+  display: flex; justify-content: flex-end; gap: 10px; align-items: baseline;
+  padding: 10px 6px; border-top: 2px solid var(--border); margin-bottom: 14px; font-size: 14px;
+}
+.detalle-total-row .monto { font-family: var(--font-mono); font-size: 16px; font-weight: 600; }
+
+/* ---------- Login ---------- */
+.login-screen {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--sidebar);
+  background-image: radial-gradient(circle at 20% 20%, rgba(199,125,20,0.15), transparent 45%);
+}
+.login-card {
+  background: #fff;
+  padding: 34px;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 360px;
+}
+.login-card .mark {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.login-card h1 { margin: 4px 0 4px 0; font-size: 20px; }
+.login-card p.sub { color: var(--text-muted); font-size: 13px; margin: 0 0 20px 0; }
+.error-text { color: var(--danger); font-size: 12.5px; margin-top: 8px; }
+
+/* ---------- Misc ---------- */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.filters-row {
+  display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;
+}
+.filters-row select, .filters-row input {
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px;
+}
+.tabs { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
+.tab {
+  padding: 9px 4px; margin-right: 18px; cursor: pointer; font-size: 13.5px;
+  color: var(--text-muted); border-bottom: 2px solid transparent;
+}
+.tab.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 500; }
+
+.loading-screen {
+  height: 100vh; display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted); font-family: var(--font-mono); font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { width: 100%; flex-direction: row; overflow-x: auto; }
+  .sidebar-footer { display: none; }
+  .main { padding: 18px; }
+}

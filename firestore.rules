@@ -1,0 +1,206 @@
+// Reglas de seguridad de Firestore — Control de Stock (versión genérica multi-empresa)
+// Corresponde a la versión de la app: v2.3.0 (ver CHANGELOG.md) — nuevo: ubicaciones; se quitan activos
+//
+// Son LAS MISMAS para todas las empresas: cada empresa tiene su propio
+// proyecto de Firebase y se publican ahí (Firebase Console o
+// `firebase deploy --only firestore:rules --project <alias>`).
+// Los módulos apagados por config no necesitan reglas distintas: simplemente
+// nadie escribe en esas colecciones.
+//
+// Actualizar este comentario cada vez que se publican reglas nuevas, para
+// poder confirmar de un vistazo si lo publicado está al día con la app.
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function userRole() {
+      return isSignedIn() ? userDoc().rol : null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && userRole() == 'admin';
+    }
+
+    function isSupervisor() {
+      return isSignedIn() && userRole() == 'supervisor';
+    }
+
+    function isEncargado() {
+      return isSignedIn() && userRole() == 'encargado';
+    }
+
+    function isAdminOrSupervisor() {
+      return isAdmin() || isSupervisor();
+    }
+
+    function depositosAsignados() {
+      return userDoc().depositosAsignados;
+    }
+
+    function esUsuarioActivo() {
+      return isSignedIn() && userDoc().activo == true;
+    }
+
+    // ---------- USUARIOS ----------
+    // Cada usuario puede leer su propio doc (para saber su rol); Admin/Supervisor leen todos.
+    // Solo Admin puede crear/editar/eliminar usuarios y asignar roles.
+    match /usuarios/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdminOrSupervisor());
+      allow write: if isAdmin();
+    }
+
+    // ---------- DEPOSITOS ----------
+    match /depositos/{depositoId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdminOrSupervisor();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- CATEGORIAS ----------
+    match /categorias/{categoriaId} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+
+    // ---------- INSUMOS ----------
+    match /insumos/{insumoId} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+
+    // ---------- FOTOS DE ARTÍCULOS (imagen grande; la miniatura vive en el insumo) ----------
+    // Lectura pública: la ficha del QR de una ubicación muestra la foto del artículo.
+    match /insumosFoto/{insumoId} {
+      allow read: if true;
+      allow write: if isAdminOrSupervisor();
+    }
+
+    // ---------- STOCK (cantidad actual por insumo + depósito) ----------
+    // Se actualiza vía transacción al registrar un movimiento.
+    match /stock/{stockId} {
+      allow read: if isSignedIn();
+      allow write: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+    }
+
+    // ---------- MOVIMIENTOS (historial, nunca se edita ni se borra) ----------
+    match /movimientos/{movimientoId} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+      // Un movimiento jamás se modifica ni se borra: los errores se corrigen con un
+      // contramovimiento nuevo (tipo 'ajuste') que solo el Admin puede crear.
+      allow update, delete: if false;
+    }
+
+    // ---------- PROVEEDORES ----------
+    match /proveedores/{proveedorId} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+
+    // ---------- SECTORES (destino del gasto en cada salida) ----------
+    match /sectores/{sectorId} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+
+    // ---------- FACTURAS DE COMPRA (cabecera + detalle, no se edita ni se borra) ----------
+    match /facturasCompra/{facturaId} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+      allow update, delete: if false;
+    }
+
+    // ---------- SALIDAS MULTIPLES (cabecera + detalle, no se edita ni se borra) ----------
+    match /salidas/{salidaId} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+      allow update, delete: if false;
+    }
+
+    // ---------- ENTRADAS MANUALES (cabecera + detalle, no se edita ni se borra) ----------
+    // Solo se usan si la empresa tiene movimientos.entradaManual = true.
+    match /entradas/{entradaId} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+      allow update, delete: if false;
+    }
+
+    // ---------- CONTADORES (numeración automática de movimientos) ----------
+    // Se actualiza dentro de la misma transacción que crea un movimiento,
+    // así que cualquiera que pueda registrar un movimiento puede tocar esto.
+    match /contadores/{contadorId} {
+      allow read: if isSignedIn();
+      allow write: if esUsuarioActivo();
+    }
+
+    // ---------- AJUSTES DE INVENTARIO (cabecera + detalle, no se edita ni se borra) ----------
+    match /ajustesInventario/{ajusteId} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && isAdminOrSupervisor();
+      allow update, delete: if false;
+    }
+
+    // ---------- CATÁLOGOS DE UBICACIÓN (pisos, racks, filas, columnas) ----------
+    match /pisos/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+    match /racks/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+    match /filas/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+    match /columnas/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrSupervisor();
+    }
+
+    // ---------- UBICACIONES (dónde está guardado cada artículo) ----------
+    // LECTURA PÚBLICA A PROPÓSITO: la etiqueta QR (ubicacion.html) se abre sin
+    // login desde cualquier celular. Solo contiene artículo, lugar y cantidad;
+    // nunca poner acá datos sensibles.
+    match /ubicaciones/{ubicacionId} {
+      allow read: if true;
+      allow create, update: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+      allow delete: if esUsuarioActivo() && isAdminOrSupervisor();
+    }
+
+    // ---------- CONFIGURACION (logo, nombre de empresa) ----------
+    // Lectura pública porque el logo se muestra en la pantalla de login, antes de autenticarse.
+    match /configuracion/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
