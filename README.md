@@ -1,7 +1,7 @@
 # Control de Depósitos — versión genérica (multi-empresa)
 
 App web de **control de stock físico**: ingresos (producto, cantidad y origen),
-salidas (cantidad y a qué sector/persona se entrega), depósitos, toma y ajuste
+salidas (cantidad y a qué sector/persona se entrega), **préstamos con devolución parcial y vencimiento**, código por operación, depósitos, toma y ajuste
 de inventario y **ubicación física** de cada artículo (rack/fila/columna) con etiqueta QR. Opcionalmente (`controlValores: true`) también
 compras con precio, costo promedio y gasto por sector. **Un mismo código para todas las empresas**: cada empresa
 tiene su propio repositorio y su propio proyecto de Firebase (su base de

@@ -3,6 +3,37 @@
 Todas las versiones y qué cambió en cada una. El número de versión visible en
 el pie del menú lateral de la app corresponde a la última entrada de acá.
 
+## [2.4.0] - 2026-12-07 — Préstamos y códigos de operación
+- **Préstamos** (Movimientos → "+ Préstamo"): de qué depósito sale, a qué
+  sector va, fecha, días de préstamo (calcula el vencimiento), motivo,
+  entregado a quién, y los artículos con su cantidad. Descuenta el stock.
+- **Devoluciones** (Movimientos → "+ Devolución", o "Devolver" desde la lista):
+  se elige el préstamo y se carga cuánto vuelve de cada artículo; admite
+  **devolución parcial** (varias devoluciones hasta completar). El stock vuelve
+  al mismo depósito. Botón "Devolver todo lo pendiente".
+- Pestaña **Préstamos** en Movimientos: pendientes, vencidos, devueltos o
+  todos; buscador; detalle con lo prestado/devuelto/pendiente y el historial
+  de devoluciones.
+- **Panel general**: tarjetas "Préstamos pendientes" y "Préstamos vencidos" y
+  tabla de préstamos sin devolver (vencidos, que vencen pronto y vigentes),
+  ordenada por vencimiento.
+- **Código por operación**: cada ingreso (ING-), salida (SAL-), préstamo
+  (PRE-), devolución (DEV-), ajuste (AJU-), compra (COM-) y anulación (ANU-)
+  tiene un código correlativo propio que llevan todas sus líneas. En
+  Movimientos hay una columna "Operación" con buscador; clic en un código
+  filtra la operación completa. El código se muestra al guardar y aparece en
+  las listas de salidas, ingresos, ajustes, compras, en los PDF y en el
+  historial de Reportes.
+- La columna "Tipo" muestra la operación (Ingreso, Salida, Préstamo,
+  Devolución, Ajuste…) y se puede filtrar por cada una.
+- Los préstamos no cuentan en "Salidas por sector" (no son consumo) y sus
+  movimientos no se anulan sueltos: se corrigen con una devolución.
+- Config: módulo `prestamos`, sección `prestamos` (días por defecto, aviso de
+  vencimiento, persona obligatoria) y `codigos` (prefijos y dígitos).
+- `firestore.rules`: nuevas colecciones `prestamos` y `devoluciones` →
+  **volver a publicar las reglas**.
+- Las operaciones registradas antes de esta versión no tienen código (se ven con "-").
+
 ## [2.3.0] - 2026-12-06 — "Activos" pasa a ser "Ubicaciones"
 - El módulo **Activos** (bienes sueltos con su propia foto, tipo y estado) se
   reemplaza por **Ubicaciones**: se elige un **artículo ya creado** y se le

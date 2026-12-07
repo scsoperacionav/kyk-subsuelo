@@ -36,6 +36,7 @@ const MODULOS = [
   ['tomaInventario', 'Toma de inventario (planilla PDF)'],
   ['ajusteInventario', 'Ajuste de inventario'],
   ['ubicaciones', 'Ubicaciones físicas de artículos (rack/fila/columna) con etiqueta QR'],
+  ['prestamos', 'Préstamos y devoluciones (con vencimiento y devolución parcial)'],
 ];
 
 const args = argv.slice(2);

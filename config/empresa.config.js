@@ -1,5 +1,5 @@
 // config/empresa.config.js — KYK Subsuelo
-// Generado por tools/nueva-empresa.mjs el 2026-12-06.
+// Generado por tools/nueva-empresa.mjs el 2026-12-07.
 // Ver todas las opciones disponibles en config/empresa.config.ejemplo.js.
 // Lo que no esté acá toma el valor por defecto de js/config-loader.js.
 

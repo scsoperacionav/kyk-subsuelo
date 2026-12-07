@@ -9,7 +9,8 @@
 // NO TOCA: "usuarios" (roles, depósitos asignados) ni "configuracion" (logo y
 //          nombre). Tampoco las cuentas de Firebase Authentication.
 // NO PUEDE BORRAR (a propósito, las reglas lo impiden incluso al Admin):
-//          movimientos, facturasCompra, salidas, entradas, ajustesInventario.
+//          movimientos, facturasCompra, salidas, entradas, ajustesInventario,
+//          prestamos, devoluciones.
 //          Esas se borran a mano desde Firebase Console → Firestore → "Delete collection".
 //
 // ⚠️ IRREVERSIBLE. Antes de correrlo, confirmá en el menú lateral / "Configuración"
@@ -28,7 +29,7 @@ const COLECCIONES_A_BORRAR = [
   ...(INCLUIR_UBICACIONES ? ["ubicaciones", "pisos", "racks", "filas", "columnas"] : []),
 ];
 
-const COLECCIONES_PROTEGIDAS = ["movimientos", "facturasCompra", "salidas", "entradas", "ajustesInventario"];
+const COLECCIONES_PROTEGIDAS = ["movimientos", "facturasCompra", "salidas", "entradas", "ajustesInventario", "prestamos", "devoluciones"];
 
 async function borrarColeccion(nombre) {
   let totalBorrados = 0;

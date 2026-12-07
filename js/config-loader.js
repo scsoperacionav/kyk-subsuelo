@@ -45,7 +45,7 @@
     tema: { primario: '#101B33', acento: '#C77D14' },
     modulos: {
       compras: true, proveedores: true, sectores: true, reportes: true,
-      tomaInventario: true, ajusteInventario: true, ubicaciones: true,
+      tomaInventario: true, ajusteInventario: true, ubicaciones: true, prestamos: true,
     },
     movimientos: {
       entradaManual: undefined,
@@ -66,6 +66,20 @@
       unidadesMedida: ['unidad', 'kg', 'g', 'litro', 'ml', 'caja', 'paquete', 'metro'],
       unidadPorDefecto: 'unidad',
       factorAlertaMedia: 1.5,
+    },
+    // Préstamos (salen del depósito y vuelven; admiten devolución parcial)
+    prestamos: {
+      diasPorDefecto: 7,       // días de préstamo que se proponen al cargar uno
+      avisarDiasAntes: 1,      // "Vence pronto" cuando faltan esta cantidad de días o menos
+      personaObligatoria: true // exigir "Entregado a"
+    },
+    // Códigos de operación (SAL-00001…). Cada tipo tiene su propia numeración.
+    codigos: {
+      digitos: 5,
+      prefijos: {
+        ingreso: 'ING', salida: 'SAL', prestamo: 'PRE', devolucion: 'DEV',
+        ajuste: 'AJU', compra: 'COM', anulacion: 'ANU',
+      },
     },
     // Ubicaciones físicas de los artículos (Depósito → Piso → Rack → Fila → Columna)
     ubicaciones: {

@@ -1,5 +1,5 @@
 // Reglas de seguridad de Firestore — Control de Stock (versión genérica multi-empresa)
-// Corresponde a la versión de la app: v2.3.0 (ver CHANGELOG.md) — nuevo: ubicaciones; se quitan activos
+// Corresponde a la versión de la app: v2.4.0 (ver CHANGELOG.md) — nuevo: prestamos, devoluciones
 //
 // Son LAS MISMAS para todas las empresas: cada empresa tiene su propio
 // proyecto de Firebase y se publican ahí (Firebase Console o
@@ -150,7 +150,34 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // ---------- CONTADORES (numeración automática de movimientos) ----------
+    // ---------- PRÉSTAMOS (cabecera; se actualiza solo lo devuelto) ----------
+    match /prestamos/{prestamoId} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+      // Una devolución solo puede tocar lo devuelto y el estado, nunca los
+      // datos del préstamo (quién, cuánto, cuándo vence).
+      allow update: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && resource.data.depositoId in depositosAsignados())
+      ) && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['detalle', 'estado', 'abierto', 'fechaUltimaDevolucion']);
+      allow delete: if false;
+    }
+
+    // ---------- DEVOLUCIONES (cabecera + detalle, no se edita ni se borra) ----------
+    match /devoluciones/{devolucionId} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && (
+        isAdminOrSupervisor() ||
+        (isEncargado() && request.resource.data.depositoId in depositosAsignados())
+      );
+      allow update, delete: if false;
+    }
+
+    // ---------- CONTADORES (numeración de movimientos y códigos de operación) ----------
     // Se actualiza dentro de la misma transacción que crea un movimiento,
     // así que cualquiera que pueda registrar un movimiento puede tocar esto.
     match /contadores/{contadorId} {

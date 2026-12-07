@@ -88,6 +88,7 @@ window.APP_CONFIG = {
     tomaInventario: true,
     ajusteInventario: true,
     ubicaciones: true,        // dónde está guardado cada artículo (rack/fila/columna) + etiqueta QR
+    prestamos: true,          // préstamos con fecha de vencimiento y devolución (también parcial)
   },
 
   // --------------------------------------------------------------------------
@@ -130,6 +131,24 @@ window.APP_CONFIG = {
     // La alerta "amarilla" se muestra cuando el stock está entre el mínimo y
     // mínimo × este factor.
     factorAlertaMedia: 1.5,
+  },
+
+  // --------------------------------------------------------------------------
+  // Préstamos (solo si modulos.prestamos = true)
+  // --------------------------------------------------------------------------
+  prestamos: {
+    diasPorDefecto: 7,         // días de préstamo que se proponen
+    avisarDiasAntes: 1,        // marca "Vence pronto" con esta anticipación
+    personaObligatoria: true,  // exigir "Entregado a"
+  },
+
+  // --------------------------------------------------------------------------
+  // Códigos de operación: cada ingreso, salida, préstamo, devolución, ajuste,
+  // compra o anulación recibe un código correlativo propio (ej. SAL-00012).
+  // --------------------------------------------------------------------------
+  codigos: {
+    digitos: 5,
+    prefijos: { ingreso: 'ING', salida: 'SAL', prestamo: 'PRE', devolucion: 'DEV', ajuste: 'AJU', compra: 'COM', anulacion: 'ANU' },
   },
 
   // --------------------------------------------------------------------------

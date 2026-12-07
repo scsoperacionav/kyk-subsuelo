@@ -63,7 +63,7 @@ regional: { pais: 'PY', moneda: { codigo: 'USD', simbolo: 'US$', decimales: 2 } 
 
 ## `modulos`
 `compras`, `proveedores`, `sectores`, `reportes`, `tomaInventario`,
-`ajusteInventario`, `ubicaciones` — `true`/`false`. Lo apagado desaparece del menú
+`ajusteInventario`, `ubicaciones`, `prestamos` — `true`/`false`. Lo apagado desaparece del menú
 y no se consulta en Firestore.
 
 Reglas automáticas:
@@ -109,6 +109,25 @@ textos: {
 | `unidadesMedida` | `['unidad','kg','g','litro','ml','caja','paquete','metro']` |
 | `unidadPorDefecto` | `unidad` (se usa al crear insumos desde Compras/Entradas) |
 | `factorAlertaMedia` | `1.5` — alerta amarilla entre mínimo y mínimo × factor |
+
+## `prestamos`
+
+| Campo | Default | Uso |
+|---|---|---|
+| `diasPorDefecto` | `7` | Días de préstamo que se proponen al cargar uno (se pueden cambiar en cada préstamo). |
+| `avisarDiasAntes` | `1` | Marca "Vence pronto" cuando faltan esa cantidad de días o menos. |
+| `personaObligatoria` | `true` | Exige completar "Entregado a". |
+
+Con `modulos.prestamos: false` desaparecen los botones "+ Préstamo" /
+"+ Devolución", la pestaña y el bloque del Panel general.
+
+## `codigos`
+
+Cada operación recibe un código correlativo propio, con numeración separada
+por tipo: `digitos` (default 5) y `prefijos` (default `ingreso: 'ING'`,
+`salida: 'SAL'`, `prestamo: 'PRE'`, `devolucion: 'DEV'`, `ajuste: 'AJU'`,
+`compra: 'COM'`, `anulacion: 'ANU'`). Cambiar un prefijo no modifica los
+códigos ya emitidos.
 
 ## `ubicaciones`
 

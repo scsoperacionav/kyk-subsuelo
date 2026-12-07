@@ -72,6 +72,15 @@ Ver la sección "Estructura" del `README.md`. Lo propio de cada empresa vive en 
   - **Ajuste rápido**: corrección puntual de un solo insumo.
 - Los ajustes quedan registrados como movimientos inmutables, trazables en el historial.
 
+### 4.7b Préstamos y devoluciones
+- **Préstamo**: depósito de salida, sector destino, fecha, días (→ vencimiento), motivo, entregado a, artículos y cantidades. Descuenta stock (movimientos con `operacionTipo: 'prestamo'`).
+- **Devolución**: total o parcial, en una o varias veces; vuelve al mismo depósito. El préstamo guarda por línea `cantidad` y `devuelto`, y su `estado` (pendiente / parcial / devuelto) y `abierto`.
+- Panel general: préstamos pendientes y vencidos.
+- Los movimientos de un préstamo no se anulan sueltos; no cuentan como consumo en los reportes.
+
+### Códigos de operación
+Cada operación (ingreso, salida, préstamo, devolución, ajuste, compra, anulación) tiene un código correlativo por tipo (`SAL-00012`), guardado en la cabecera (`codigo`) y en cada movimiento (`operacionCodigo`, `operacionTipo`). Contadores en `contadores/op_<tipo>`.
+
 ### 4.8 Ubicaciones (dónde está cada artículo)
 - Catálogos de lugares: **Pisos, Racks, Filas, Columnas** (configurables: se pueden renombrar o apagar niveles). El depósito siempre forma parte de la ubicación.
 - **Asignar ubicación**: se busca un **artículo ya creado** del catálogo y se elige depósito + niveles; opcionalmente cantidad en ese lugar y una observación. La foto es la del artículo (no se carga acá).
@@ -115,6 +124,8 @@ Los usuarios además tienen **depósitos asignados**: un Encargado típicamente 
 | `movimientos` | Líneas individuales de todo movimiento de stock (compra, salida, ajuste, anulación) | **Inmutable** |
 | `contadores` | Contadores atómicos (`movimientos`, `ubicaciones`) para números/códigos secuenciales | Interno |
 | `configuracion` | `empresa`: nombre y logo cargados por el Admin — **lectura pública** | Editable (Admin) |
+| `prestamos` | Préstamo: depósito, sector, fechas, días, entregado a, detalle con devuelto; estado/abierto | Solo se actualiza lo devuelto |
+| `devoluciones` | Devolución (total o parcial) de un préstamo | **Inmutable** |
 | `ubicaciones` | Artículo + lugar (depósito/piso/rack/fila/columna), cantidad, observación — **lectura pública** | Editable |
 | `pisos`, `racks`, `filas`, `columnas` | Catálogos de lugares para las ubicaciones | Editable |
 
@@ -139,7 +150,7 @@ Las colecciones inmutables (`movimientos`, `facturasCompra`, `salidas`, `entrada
 
 ## 9. Versión actual
 
-- `APP_VERSION` en `js/app.js`: **2.3.0** (Ubicaciones de artículos en lugar de Activos). Ver `VERSIONADO.md`.
+- `APP_VERSION` en `js/app.js`: **2.4.0** (préstamos y devoluciones; código por operación). Ver `VERSIONADO.md`.
 - Historial completo: `CHANGELOG.md`.
 
 ## 10. Aprendizajes y decisiones de diseño clave
