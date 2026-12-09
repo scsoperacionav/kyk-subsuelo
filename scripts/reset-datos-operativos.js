@@ -29,7 +29,7 @@ const COLECCIONES_A_BORRAR = [
   ...(INCLUIR_UBICACIONES ? ["ubicaciones", "pisos", "racks", "filas", "columnas"] : []),
 ];
 
-const COLECCIONES_PROTEGIDAS = ["movimientos", "facturasCompra", "salidas", "entradas", "ajustesInventario", "prestamos", "devoluciones"];
+const COLECCIONES_PROTEGIDAS = ["movimientos", "facturasCompra", "salidas", "entradas", "ajustesInventario", "prestamos", "devoluciones", "eliminaciones"];
 
 async function borrarColeccion(nombre) {
   let totalBorrados = 0;

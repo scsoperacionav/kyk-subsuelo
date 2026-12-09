@@ -1,5 +1,5 @@
 // Reglas de seguridad de Firestore — Control de Stock (versión genérica multi-empresa)
-// Corresponde a la versión de la app: v2.4.0 (ver CHANGELOG.md) — nuevo: prestamos, devoluciones
+// Corresponde a la versión de la app: v2.5.0 (ver CHANGELOG.md) — nuevo: el Admin puede eliminar operaciones; colección eliminaciones
 //
 // Son LAS MISMAS para todas las empresas: cada empresa tiene su propio
 // proyecto de Firebase y se publican ahí (Firebase Console o
@@ -95,7 +95,7 @@ service cloud.firestore {
       );
     }
 
-    // ---------- MOVIMIENTOS (historial, nunca se edita ni se borra) ----------
+    // ---------- MOVIMIENTOS (historial: no se edita; solo el Admin puede eliminar operaciones) ----------
     match /movimientos/{movimientoId} {
       allow read: if isSignedIn();
       allow create: if esUsuarioActivo() && (
@@ -104,7 +104,9 @@ service cloud.firestore {
       );
       // Un movimiento jamás se modifica ni se borra: los errores se corrigen con un
       // contramovimiento nuevo (tipo 'ajuste') que solo el Admin puede crear.
-      allow update, delete: if false;
+      allow update: if false;
+      // Solo el Admin, desde "Eliminar" en Movimientos (queda registro en eliminaciones)
+      allow delete: if esUsuarioActivo() && isAdmin();
     }
 
     // ---------- PROVEEDORES ----------
@@ -126,7 +128,9 @@ service cloud.firestore {
         isAdminOrSupervisor() ||
         (isEncargado() && request.resource.data.depositoId in depositosAsignados())
       );
-      allow update, delete: if false;
+      allow update: if false;
+      // Solo el Admin, desde "Eliminar" en Movimientos (queda registro en eliminaciones)
+      allow delete: if esUsuarioActivo() && isAdmin();
     }
 
     // ---------- SALIDAS MULTIPLES (cabecera + detalle, no se edita ni se borra) ----------
@@ -136,7 +140,9 @@ service cloud.firestore {
         isAdminOrSupervisor() ||
         (isEncargado() && request.resource.data.depositoId in depositosAsignados())
       );
-      allow update, delete: if false;
+      allow update: if false;
+      // Solo el Admin, desde "Eliminar" en Movimientos (queda registro en eliminaciones)
+      allow delete: if esUsuarioActivo() && isAdmin();
     }
 
     // ---------- ENTRADAS MANUALES (cabecera + detalle, no se edita ni se borra) ----------
@@ -147,7 +153,9 @@ service cloud.firestore {
         isAdminOrSupervisor() ||
         (isEncargado() && request.resource.data.depositoId in depositosAsignados())
       );
-      allow update, delete: if false;
+      allow update: if false;
+      // Solo el Admin, desde "Eliminar" en Movimientos (queda registro en eliminaciones)
+      allow delete: if esUsuarioActivo() && isAdmin();
     }
 
     // ---------- PRÉSTAMOS (cabecera; se actualiza solo lo devuelto) ----------
@@ -164,7 +172,7 @@ service cloud.firestore {
         (isEncargado() && resource.data.depositoId in depositosAsignados())
       ) && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['detalle', 'estado', 'abierto', 'fechaUltimaDevolucion']);
-      allow delete: if false;
+      allow delete: if esUsuarioActivo() && isAdmin();
     }
 
     // ---------- DEVOLUCIONES (cabecera + detalle, no se edita ni se borra) ----------
@@ -174,6 +182,15 @@ service cloud.firestore {
         isAdminOrSupervisor() ||
         (isEncargado() && request.resource.data.depositoId in depositosAsignados())
       );
+      allow update: if false;
+      // Solo el Admin, desde "Eliminar" en Movimientos (queda registro en eliminaciones)
+      allow delete: if esUsuarioActivo() && isAdmin();
+    }
+
+    // ---------- ELIMINACIONES (registro de auditoría, no se edita ni se borra) ----------
+    match /eliminaciones/{id} {
+      allow read: if isAdminOrSupervisor();
+      allow create: if esUsuarioActivo() && isAdmin();
       allow update, delete: if false;
     }
 
@@ -189,7 +206,9 @@ service cloud.firestore {
     match /ajustesInventario/{ajusteId} {
       allow read: if isSignedIn();
       allow create: if esUsuarioActivo() && isAdminOrSupervisor();
-      allow update, delete: if false;
+      allow update: if false;
+      // Solo el Admin, desde "Eliminar" en Movimientos (queda registro en eliminaciones)
+      allow delete: if esUsuarioActivo() && isAdmin();
     }
 
     // ---------- CATÁLOGOS DE UBICACIÓN (pisos, racks, filas, columnas) ----------

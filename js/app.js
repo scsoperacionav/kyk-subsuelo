@@ -10,7 +10,7 @@ const { useState, useEffect, useMemo, useRef } = React;
 
 // Versión de la app: se actualiza a mano en cada tanda de cambios que se sube.
 // Ver CHANGELOG.md para el detalle de qué cambió en cada versión.
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -43,6 +43,21 @@ function encabezadoPDF(doc, configuracion, titulo) {
   doc.setFontSize(11);
   doc.text(titulo, 14, 23);
   return 29; // siguiente "y" libre
+}
+
+// Traduce los errores técnicos de Firebase a algo que el usuario entienda.
+function textoError(err, porDefecto) {
+  const codigo = err && err.code ? String(err.code) : '';
+  const msg = err && err.message ? String(err.message) : '';
+  if (codigo.includes('permission-denied') || /insufficient permissions/i.test(msg)) {
+    return 'La base de datos no permitió guardar (permisos). Si es la primera vez que usás esta función, '
+      + `probablemente falta publicar las reglas de la versión ${APP_VERSION} en Firebase (firestore.rules). `
+      + `También puede ser que tu rol o ${L.sl('deposito')} no lo permitan.`;
+  }
+  if (codigo.includes('unavailable') || /offline|network/i.test(msg)) {
+    return 'Sin conexión con la base de datos. Revisá internet y volvé a intentar.';
+  }
+  return msg || porDefecto;
 }
 
 function nuevaClave() {
@@ -527,7 +542,7 @@ function InsumoForm({ insumo, categorias, onClose }) {
       if (insumo) await sincronizarUbicacionesDeArticulo(insumoId);
       onClose();
     } catch (err) {
-      setError(err.message || 'No se pudo guardar.');
+      setError(textoError(err, 'No se pudo guardar.'));
       setGuardando(false);
     }
   }
@@ -1211,7 +1226,7 @@ function RegistrarSalidaForm({ usuario, insumos, depositos, sectores, onClose })
 
       onClose(codigo);
     } catch (err) {
-      setError(err.message || 'No se pudo registrar la salida.');
+      setError(textoError(err, 'No se pudo registrar la salida.'));
     } finally {
       setGuardando(false);
     }
@@ -1544,7 +1559,7 @@ function RegistrarEntradaForm({ usuario, insumos, depositos, proveedores, onClos
       });
       onClose(codigo);
     } catch (err) {
-      setError(err.message || 'No se pudo registrar el ingreso.');
+      setError(textoError(err, 'No se pudo registrar el ingreso.'));
     } finally {
       setGuardando(false);
     }
@@ -1861,17 +1876,11 @@ function PrestamoForm({ usuario, insumos, depositos, sectores, stock, onClose })
     try {
       const codigo = await siguienteCodigoOperacion('prestamo');
       const prestamoRef = db.collection('prestamos').doc();
-      const detalle = [];
-      for (const { insumo, cantidad } of Object.values(porArticulo)) {
-        await registrarMovimiento({
-          insumo, deposito, tipo: 'salida', cantidad, usuario, sector,
-          motivo: `Préstamo ${codigo}${cabecera.motivo ? ' - ' + cabecera.motivo : ''}`,
-          solicitante: cabecera.entregadoA.trim(),
-          esAjuste: true, // no es consumo: no genera gasto ni exige sector
-          operacionTipo: 'prestamo', operacionCodigo: codigo, prestamoId: prestamoRef.id,
-        });
-        detalle.push({ insumoId: insumo.id, insumoNombre: insumo.nombre, unidad: insumo.unidadMedida || '', cantidad, devuelto: 0 });
-      }
+      const detalle = Object.values(porArticulo).map(({ insumo, cantidad }) => (
+        { insumoId: insumo.id, insumoNombre: insumo.nombre, unidad: insumo.unidadMedida || '', cantidad, devuelto: 0 }
+      ));
+      // El préstamo se guarda ANTES de mover stock: si la base no lo permite
+      // (reglas sin publicar, permisos), falla acá y el stock queda intacto.
       await prestamoRef.set({
         codigo,
         depositoId: deposito.id, depositoNombre: deposito.nombre,
@@ -1882,9 +1891,18 @@ function PrestamoForm({ usuario, insumos, depositos, sectores, stock, onClose })
         usuarioId: usuario.uid, usuarioNombre: usuario.nombre || usuario.email,
         fechaRegistro: firebase.firestore.FieldValue.serverTimestamp(),
       });
+      for (const { insumo, cantidad } of Object.values(porArticulo)) {
+        await registrarMovimiento({
+          insumo, deposito, tipo: 'salida', cantidad, usuario, sector,
+          motivo: `Préstamo ${codigo}${cabecera.motivo ? ' - ' + cabecera.motivo : ''}`,
+          solicitante: cabecera.entregadoA.trim(),
+          esAjuste: true, // no es consumo: no genera gasto ni exige sector
+          operacionTipo: 'prestamo', operacionCodigo: codigo, prestamoId: prestamoRef.id,
+        });
+      }
       onClose(codigo);
     } catch (err) {
-      setError(err.message || 'No se pudo registrar el préstamo.');
+      setError(textoError(err, 'No se pudo registrar el préstamo.'));
     } finally {
       setGuardando(false);
     }
@@ -2021,26 +2039,12 @@ function DevolucionForm({ usuario, prestamosAbiertos, depositos, prestamoInicial
       const devolucionRef = db.collection('devoluciones').doc();
       const detalle = [];
       for (const x of lineas) {
-        await registrarMovimiento({
-          insumo: { id: x.l.insumoId, nombre: x.l.insumoNombre }, deposito,
-          tipo: 'entrada', cantidad: x.cantidad, usuario, esAjuste: true,
-          motivo: `Devolución ${codigo} del préstamo ${prestamo.codigo}`,
-          origen: cabecera.devueltoPor.trim() || prestamo.entregadoA || '',
-          referencia: prestamo.codigo,
-          sector: prestamo.sectorId ? { id: prestamo.sectorId, nombre: prestamo.sectorNombre } : null,
-          operacionTipo: 'devolucion', operacionCodigo: codigo, prestamoId: prestamo.id, devolucionId: devolucionRef.id,
-        });
         detalleFresco[x.i].devuelto = Number((Number(detalleFresco[x.i].devuelto || 0) + x.cantidad).toFixed(4));
         detalle.push({ insumoId: x.l.insumoId, insumoNombre: x.l.insumoNombre, unidad: x.l.unidad || '', cantidad: x.cantidad });
       }
-
       const completo = detalleFresco.every((l) => pendienteLinea(l) === 0);
-      await db.collection('prestamos').doc(prestamo.id).update({
-        detalle: detalleFresco,
-        estado: completo ? 'devuelto' : 'parcial',
-        abierto: !completo,
-        fechaUltimaDevolucion: cabecera.fecha,
-      });
+
+      // Primero los documentos (si la base no lo permite, falla acá sin tocar stock)
       await devolucionRef.set({
         codigo, prestamoId: prestamo.id, prestamoCodigo: prestamo.codigo,
         depositoId: prestamo.depositoId, depositoNombre: prestamo.depositoNombre,
@@ -2050,9 +2054,28 @@ function DevolucionForm({ usuario, prestamosAbiertos, depositos, prestamoInicial
         usuarioId: usuario.uid, usuarioNombre: usuario.nombre || usuario.email,
         fechaRegistro: firebase.firestore.FieldValue.serverTimestamp(),
       });
+      await db.collection('prestamos').doc(prestamo.id).update({
+        detalle: detalleFresco,
+        estado: completo ? 'devuelto' : 'parcial',
+        abierto: !completo,
+        fechaUltimaDevolucion: cabecera.fecha,
+      });
+
+      // Después el stock vuelve al depósito
+      for (const x of lineas) {
+        await registrarMovimiento({
+          insumo: { id: x.l.insumoId, nombre: x.l.insumoNombre }, deposito,
+          tipo: 'entrada', cantidad: x.cantidad, usuario, esAjuste: true,
+          motivo: `Devolución ${codigo} del préstamo ${prestamo.codigo}`,
+          origen: cabecera.devueltoPor.trim() || prestamo.entregadoA || '',
+          referencia: prestamo.codigo,
+          sector: prestamo.sectorId ? { id: prestamo.sectorId, nombre: prestamo.sectorNombre } : null,
+          operacionTipo: 'devolucion', operacionCodigo: codigo, prestamoId: prestamo.id, devolucionId: devolucionRef.id,
+        });
+      }
       onClose(codigo);
     } catch (err) {
-      setError(err.message || 'No se pudo registrar la devolución.');
+      setError(textoError(err, 'No se pudo registrar la devolución.'));
     } finally {
       setGuardando(false);
     }
@@ -2332,6 +2355,279 @@ function PanelPrestamos({ usuario, prestamosAbiertos, onIrAPrestamos }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Eliminar operaciones (solo Administrador)
+//
+// Borrar un movimiento no es solo quitar la fila: hay que devolver el stock a
+// como estaba y limpiar lo relacionado. Por eso se elimina la OPERACIÓN
+// completa (todas las líneas con el mismo código), junto con:
+//   - su cabecera (salida, ingreso, compra, ajuste, préstamo, devolución),
+//   - las anulaciones que se le hubieran hecho,
+//   - si es un préstamo: también sus devoluciones;
+//   - si es una devolución: se resta lo devuelto del préstamo (vuelve a quedar pendiente).
+// El stock se revierte línea por línea (entrada → resta, salida → suma).
+//
+// Cada eliminación queda registrada en "eliminaciones" (quién, cuándo, por
+// qué y copia de las líneas borradas), visible en la pestaña "Eliminados".
+// Movimientos viejos sin código (anteriores a la v2.4) se eliminan de a uno.
+// ---------------------------------------------------------------------------
+
+async function docsDonde(coleccion, campo, valor) {
+  const snap = await db.collection(coleccion).where(campo, '==', valor).get();
+  return snap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }));
+}
+
+// Junta todo lo que se va a borrar a partir de un movimiento elegido.
+async function armarEliminacion(m) {
+  let movs = [];
+  const cabeceras = []; // { coleccion, id, codigo }
+  let prestamoAjustar = null; // { prestamo, devolucion } cuando se borra una devolución
+
+  if (m.operacionCodigo) {
+    movs = await docsDonde('movimientos', 'operacionCodigo', m.operacionCodigo);
+  } else {
+    movs = [{ ...m, ref: db.collection('movimientos').doc(m.id) }];
+  }
+
+  const tipo = m.operacionTipo;
+  const coleccionCabecera = { salida: 'salidas', ingreso: 'entradas', compra: 'facturasCompra', ajuste: 'ajustesInventario', devolucion: 'devoluciones' }[tipo];
+  if (coleccionCabecera && m.operacionCodigo) {
+    (await docsDonde(coleccionCabecera, 'codigo', m.operacionCodigo)).forEach((c) => cabeceras.push({ coleccion: coleccionCabecera, id: c.id, codigo: c.codigo }));
+  }
+
+  if (tipo === 'prestamo' && m.prestamoId) {
+    // Préstamo: se va todo lo del préstamo, incluidas sus devoluciones
+    const delPrestamo = await docsDonde('movimientos', 'prestamoId', m.prestamoId);
+    const ids = new Set(movs.map((x) => x.id));
+    delPrestamo.forEach((x) => { if (!ids.has(x.id)) movs.push(x); });
+    const prestamoSnap = await db.collection('prestamos').doc(m.prestamoId).get();
+    if (prestamoSnap.exists) cabeceras.push({ coleccion: 'prestamos', id: m.prestamoId, codigo: prestamoSnap.data().codigo });
+    (await docsDonde('devoluciones', 'prestamoId', m.prestamoId)).forEach((d) => cabeceras.push({ coleccion: 'devoluciones', id: d.id, codigo: d.codigo }));
+  }
+
+  if (tipo === 'devolucion' && m.prestamoId) {
+    const prestamoSnap = await db.collection('prestamos').doc(m.prestamoId).get();
+    if (prestamoSnap.exists) prestamoAjustar = { id: m.prestamoId, ...prestamoSnap.data() };
+  }
+
+  // Anulaciones hechas sobre estas líneas (si no, quedarían "anulando" algo que ya no existe)
+  const idsMovs = new Set(movs.map((x) => x.id));
+  for (const x of [...movs]) {
+    const anul = await docsDonde('movimientos', 'movimientoOriginalId', x.id);
+    anul.forEach((a) => { if (!idsMovs.has(a.id)) { movs.push(a); idsMovs.add(a.id); } });
+  }
+
+  // Efecto en el stock: lo inverso de cada línea
+  const efecto = {}; // stockId -> { insumoId, depositoId, insumoNombre, depositoNombre, delta }
+  movs.forEach((x) => {
+    const id = stockDocId(x.insumoId, x.depositoId);
+    efecto[id] = efecto[id] || { insumoId: x.insumoId, depositoId: x.depositoId, insumoNombre: x.insumoNombre, depositoNombre: x.depositoNombre, delta: 0 };
+    efecto[id].delta += x.tipo === 'entrada' ? -Number(x.cantidad) : Number(x.cantidad);
+  });
+  Object.values(efecto).forEach((e) => { e.delta = Number(e.delta.toFixed(4)); });
+
+  return { movs, cabeceras, prestamoAjustar, efecto };
+}
+
+async function ejecutarEliminacion(plan, m, motivo, usuario) {
+  const { movs, cabeceras, prestamoAjustar, efecto } = plan;
+
+  // 1. Stock + movimientos en una sola transacción (todo o nada)
+  await db.runTransaction(async (tx) => {
+    const lecturas = {};
+    for (const stockId of Object.keys(efecto)) {
+      lecturas[stockId] = await tx.get(db.collection('stock').doc(stockId));
+    }
+    for (const [stockId, e] of Object.entries(efecto)) {
+      if (e.delta === 0) continue;
+      const actual = lecturas[stockId].exists ? Number(lecturas[stockId].data().cantidad) || 0 : 0;
+      const nueva = Number((actual + e.delta).toFixed(4));
+      if (nueva < 0 && !CONFIG.movimientos.permitirStockNegativo) {
+        throw new Error(`No se puede eliminar: "${e.insumoNombre}" en ${e.depositoNombre} quedaría en ${nueva} (hoy hay ${actual}; ya se usó parte de lo que entró).`);
+      }
+      tx.set(db.collection('stock').doc(stockId), {
+        insumoId: e.insumoId, depositoId: e.depositoId, cantidad: nueva,
+        ultimaActualizacion: firebase.firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+    movs.forEach((x) => tx.delete(db.collection('movimientos').doc(x.id)));
+  });
+
+  // 2. Si se borró una devolución, el préstamo vuelve a quedar pendiente por esa cantidad
+  if (prestamoAjustar) {
+    const detalle = (prestamoAjustar.detalle || []).map((l) => ({ ...l }));
+    movs.filter((x) => x.operacionTipo === 'devolucion').forEach((x) => {
+      const linea = detalle.find((l) => l.insumoId === x.insumoId);
+      if (linea) linea.devuelto = Math.max(0, Number((Number(linea.devuelto || 0) - Number(x.cantidad)).toFixed(4)));
+    });
+    const algoDevuelto = detalle.some((l) => Number(l.devuelto || 0) > 0);
+    await db.collection('prestamos').doc(prestamoAjustar.id).update({
+      detalle, abierto: true, estado: algoDevuelto ? 'parcial' : 'pendiente',
+      fechaUltimaDevolucion: prestamoAjustar.fechaUltimaDevolucion || null,
+    });
+  }
+
+  // 3. Cabeceras
+  for (const c of cabeceras) {
+    await db.collection(c.coleccion).doc(c.id).delete();
+  }
+
+  // 4. Registro de auditoría
+  await db.collection('eliminaciones').add({
+    operacionCodigo: m.operacionCodigo || null,
+    operacionTipo: m.operacionTipo || null,
+    descripcion: m.operacionCodigo ? `${etiquetaOperacion(m)} ${m.operacionCodigo}` : `Movimiento N° ${m.numero || m.id}`,
+    motivo,
+    cabeceras: cabeceras.map((c) => `${c.coleccion}${c.codigo ? ' ' + c.codigo : ''}`),
+    lineas: movs.map((x) => ({
+      numero: x.numero || null, operacionCodigo: x.operacionCodigo || null, tipo: x.tipo,
+      insumoNombre: x.insumoNombre, depositoNombre: x.depositoNombre, cantidad: x.cantidad,
+      fecha: x.fecha && x.fecha.toDate ? x.fecha.toDate().toISOString() : null,
+      usuarioNombre: x.usuarioNombre || '', motivo: x.motivo || '',
+    })),
+    stockRevertido: Object.values(efecto).filter((e) => e.delta !== 0).map((e) => ({ insumoNombre: e.insumoNombre, depositoNombre: e.depositoNombre, delta: e.delta })),
+    usuarioId: usuario.uid, usuarioNombre: usuario.nombre || usuario.email,
+    fecha: firebase.firestore.FieldValue.serverTimestamp(),
+  });
+}
+
+function EliminarOperacionModal({ movimiento, usuario, onClose }) {
+  const [plan, setPlan] = useState(null);
+  const [motivo, setMotivo] = useState('');
+  const [error, setError] = useState('');
+  const [borrando, setBorrando] = useState(false);
+  const titulo = movimiento.operacionCodigo ? `${etiquetaOperacion(movimiento)} ${movimiento.operacionCodigo}` : `movimiento N° ${movimiento.numero || ''}`;
+
+  useEffect(() => {
+    armarEliminacion(movimiento).then(setPlan).catch((err) => setError(textoError(err, 'No se pudo preparar la eliminación.')));
+  }, [movimiento.id]);
+
+  async function eliminar(e) {
+    e.preventDefault();
+    if (!motivo.trim()) { setError('Escribí el motivo de la eliminación (queda registrado).'); return; }
+    setError('');
+    setBorrando(true);
+    try {
+      await ejecutarEliminacion(plan, movimiento, motivo.trim(), usuario);
+      onClose(true);
+    } catch (err) {
+      setError(textoError(err, 'No se pudo eliminar.'));
+      setBorrando(false);
+    }
+  }
+
+  const cambiosStock = plan ? Object.values(plan.efecto).filter((x) => x.delta !== 0) : [];
+
+  return (
+    <Modal title={`Eliminar ${titulo}`} onClose={() => onClose(false)} wide>
+      <form onSubmit={eliminar}>
+        {!plan && !error && <div className="hint">Revisando qué se va a borrar…</div>}
+        {plan && (
+          <React.Fragment>
+            <div className="error-text" style={{ marginBottom: 12 }}>
+              Esta acción no se puede deshacer. Se {plan.movs.length === 1 ? 'borra' : 'borran'} {plan.movs.length} movimiento{plan.movs.length === 1 ? '' : 's'}
+              {plan.cabeceras.length > 0 ? ` y ${plan.cabeceras.map((c) => c.codigo || c.coleccion).join(', ')}` : ''}. El stock vuelve a como estaba.
+            </div>
+            {!movimiento.operacionCodigo && (
+              <div className="hint" style={{ marginBottom: 10 }}>Es un movimiento anterior a los códigos de operación: se elimina solo esta línea (si pertenecía a una salida o ingreso, ese comprobante queda en su lista).</div>
+            )}
+            {plan.prestamoAjustar && (
+              <div className="hint" style={{ marginBottom: 10 }}>El préstamo {plan.prestamoAjustar.codigo} vuelve a quedar pendiente por lo que se había devuelto en esta devolución.</div>
+            )}
+            <div className="table-wrap" style={{ marginBottom: 12 }}>
+              <table>
+                <thead><tr><th>N°</th><th>Operación</th><th>Tipo</th><th>{L.s('insumo')}</th><th>{L.s('deposito')}</th><th>Cantidad</th></tr></thead>
+                <tbody>
+                  {plan.movs.map((x) => (
+                    <tr key={x.id}>
+                      <td className="qty">{x.numero || '-'}</td>
+                      <td className="qty" style={{ fontSize: 12 }}>{x.operacionCodigo || '-'}</td>
+                      <td>{etiquetaOperacion(x)}</td>
+                      <td>{x.insumoNombre}</td>
+                      <td>{x.depositoNombre}</td>
+                      <td className="qty">{x.cantidad}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {cambiosStock.length > 0 && (
+              <div style={{ fontSize: 13, marginBottom: 12 }}>
+                <strong>Stock que se corrige:</strong>{' '}
+                {cambiosStock.map((x) => `${x.insumoNombre} (${x.depositoNombre}) ${x.delta > 0 ? '+' : ''}${x.delta}`).join(' · ')}
+              </div>
+            )}
+            <div className="field">
+              <label>Motivo de la eliminación</label>
+              <input required autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej: carga de prueba, cargado por error" />
+            </div>
+          </React.Fragment>
+        )}
+        {error && <div className="error-text">{error}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={() => onClose(false)}>Cancelar</button>
+          <button className="btn btn-danger" disabled={!plan || borrando}>{borrando ? 'Eliminando...' : 'Eliminar definitivamente'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function EliminacionesTabla() {
+  const [items, setItems] = useState([]);
+  const [ver, setVer] = useState(null);
+  useEffect(() => {
+    const unsub = db.collection('eliminaciones').orderBy('fecha', 'desc').limit(200)
+      .onSnapshot((snap) => setItems(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {});
+    return unsub;
+  }, []);
+  return (
+    <div className="table-wrap">
+      {items.length === 0 ? <EmptyState text="No se eliminó ninguna operación." /> : (
+        <table>
+          <thead><tr><th>Fecha</th><th>Operación</th><th>Líneas</th><th>Motivo</th><th>Eliminado por</th><th></th></tr></thead>
+          <tbody>
+            {items.map((x) => (
+              <tr key={x.id}>
+                <td>{formatFecha(x.fecha)}</td>
+                <td>{x.descripcion}</td>
+                <td className="qty">{(x.lineas || []).length}</td>
+                <td>{x.motivo}</td>
+                <td>{x.usuarioNombre}</td>
+                <td><button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVer(x)}>Ver</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {ver && (
+        <Modal title={`Eliminado: ${ver.descripcion}`} onClose={() => setVer(null)} wide>
+          <div style={{ fontSize: 13, marginBottom: 10 }}><strong>Motivo:</strong> {ver.motivo} · <strong>Por:</strong> {ver.usuarioNombre} · {formatFecha(ver.fecha)}</div>
+          {(ver.cabeceras || []).length > 0 && <div className="hint" style={{ marginBottom: 10 }}>También se borró: {ver.cabeceras.join(', ')}</div>}
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>N°</th><th>Operación</th><th>Tipo</th><th>{L.s('insumo')}</th><th>{L.s('deposito')}</th><th>Cantidad</th><th>Registrado por</th><th>Motivo original</th></tr></thead>
+              <tbody>
+                {(ver.lineas || []).map((l, i) => (
+                  <tr key={i}>
+                    <td className="qty">{l.numero || '-'}</td><td className="qty" style={{ fontSize: 12 }}>{l.operacionCodigo || '-'}</td>
+                    <td>{l.tipo}</td><td>{l.insumoNombre}</td><td>{l.depositoNombre}</td><td className="qty">{l.cantidad}</td>
+                    <td>{l.usuarioNombre}</td><td>{l.motivo || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {(ver.stockRevertido || []).length > 0 && (
+            <div style={{ fontSize: 13, marginTop: 10 }}><strong>Stock corregido:</strong> {ver.stockRevertido.map((x) => `${x.insumoNombre} (${x.depositoNombre}) ${x.delta > 0 ? '+' : ''}${x.delta}`).join(' · ')}</div>
+          )}
+          <div className="modal-actions"><button className="btn btn-primary" onClick={() => setVer(null)}>Cerrar</button></div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 // Texto "origen / destino" de un movimiento: de dónde vino (ingreso) o a
 // quién se entregó (salida: sector + persona).
 function origenDestino(m) {
@@ -2355,7 +2651,10 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
     tipo: '', insumoId: '', depositoId: '', sectorId: '', usuario: '', motivo: '', solicitante: '', operacion: '',
   });
   const puedeRegistrar = tienePermiso(usuario.rol, 'registrarMovimiento');
-  const puedeAnular = tienePermiso(usuario.rol, 'anularMovimiento');
+  const puedeAnularMov = tienePermiso(usuario.rol, 'anularMovimiento');
+  const puedeEliminar = tienePermiso(usuario.rol, 'eliminarMovimientos');
+  const puedeAnular = puedeAnularMov || puedeEliminar; // muestra la columna de acciones
+  const [eliminando, setEliminando] = useState(null);
 
   useEffect(() => {
     const unsub = db.collection('movimientos').orderBy('fecha', 'desc').limit(200)
@@ -2387,9 +2686,33 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
     [movimientos]
   );
 
+  // Préstamos que sí existen (para detectar movimientos de préstamo huérfanos)
+  const [idsPrestamosExistentes, setIdsPrestamosExistentes] = useState(new Set());
+  useEffect(() => {
+    if (!conPrestamos) return undefined;
+    const unsub = db.collection('prestamos').onSnapshot(
+      (snap) => setIdsPrestamosExistentes(new Set(snap.docs.map((d) => d.id))),
+      () => {},
+    );
+    return unsub;
+  }, [conPrestamos]);
+
   async function handleAnular(m) {
     if (m.prestamoId) {
-      alert('Los movimientos de préstamos no se anulan sueltos: registrá una devolución (o devolución parcial) desde "+ Devolución".');
+      // Si el préstamo existe, se corrige con una devolución. Si NO existe
+      // (quedó a medias, p. ej. por reglas sin publicar en la v2.4.0), el
+      // movimiento quedó huérfano y sí se permite anularlo para devolver el stock.
+      const existe = (await db.collection('prestamos').doc(m.prestamoId).get()).exists;
+      if (existe) {
+        alert('Los movimientos de préstamos no se anulan sueltos: registrá una devolución (o devolución parcial) desde "+ Devolución".');
+        return;
+      }
+      if (!confirm(`El préstamo ${m.operacionCodigo || ''} no llegó a guardarse, pero el stock sí se descontó. ¿Anular este movimiento para devolver ${m.cantidad} de "${m.insumoNombre}" al stock?`)) return;
+      try {
+        await anularMovimiento(m, insumos, depositos, usuario);
+      } catch (err) {
+        alert(textoError(err, 'No se pudo anular el movimiento.'));
+      }
       return;
     }
     if (idsAnulados.has(m.id)) {
@@ -2400,7 +2723,7 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
     try {
       await anularMovimiento(m, insumos, depositos, usuario);
     } catch (err) {
-      alert(err.message || 'No se pudo anular el movimiento.');
+      alert(textoError(err, 'No se pudo anular el movimiento.'));
     }
   }
 
@@ -2436,6 +2759,7 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
         <div className={`tab ${tab === 'salidas' ? 'active' : ''}`} onClick={() => setTab('salidas')}>Salidas registradas</div>
         {conEntradaManual && <div className={`tab ${tab === 'entradas' ? 'active' : ''}`} onClick={() => setTab('entradas')}>Ingresos registrados</div>}
         {conPrestamos && <div className={`tab ${tab === 'prestamos' ? 'active' : ''}`} onClick={() => setTab('prestamos')}>Préstamos</div>}
+        {puedeEliminar && <div className={`tab ${tab === 'eliminados' ? 'active' : ''}`} onClick={() => setTab('eliminados')}>Eliminados</div>}
       </div>
 
       {tab === 'movimientos' && (
@@ -2519,9 +2843,12 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
                     <td>{m.usuarioNombre}</td>
                     <td>{m.motivo || '-'}{m.movimientoOriginalId ? ' (ajuste)' : ''}</td>
                     {puedeAnular && (
-                      <td>
-                        {!m.movimientoOriginalId && !m.prestamoId && !idsAnulados.has(m.id) && (
-                          <button className="btn btn-danger" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => handleAnular(m)}>Anular</button>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {puedeAnularMov && !m.movimientoOriginalId && (!m.prestamoId || (m.operacionTipo === 'prestamo' && !idsPrestamosExistentes.has(m.prestamoId))) && !idsAnulados.has(m.id) && (
+                          <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: 12, marginRight: 6 }} onClick={() => handleAnular(m)}>Anular</button>
+                        )}
+                        {puedeEliminar && (
+                          <button className="btn btn-danger" style={{ padding: '4px 8px', fontSize: 12 }} title="Eliminar la operación completa y corregir el stock" onClick={() => setEliminando(m)}>Eliminar</button>
                         )}
                       </td>
                     )}
@@ -2536,6 +2863,18 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
       {tab === 'salidas' && <SalidasRegistradasTabla usuario={usuario} configuracion={configuracion} />}
       {tab === 'entradas' && conEntradaManual && <EntradasRegistradasTabla usuario={usuario} />}
       {tab === 'prestamos' && conPrestamos && <PrestamosTabla usuario={usuario} onDevolver={(p) => setModalDevolucion(p)} />}
+      {tab === 'eliminados' && puedeEliminar && <EliminacionesTabla />}
+
+      {eliminando && (
+        <EliminarOperacionModal
+          movimiento={eliminando} usuario={usuario}
+          onClose={(ok) => {
+            const desc = eliminando.operacionCodigo || `el movimiento N° ${eliminando.numero || ''}`;
+            setEliminando(null);
+            if (ok) setAviso(`Se eliminó ${desc} y se corrigió el stock. Queda registrado en la pestaña "Eliminados".`);
+          }}
+        />
+      )}
 
       {modalPrestamo && (
         <PrestamoForm
@@ -2682,7 +3021,7 @@ function RegistrarFacturaCompraForm({ usuario, insumos, depositos, proveedores, 
 
       onClose();
     } catch (err) {
-      setError(err.message || 'No se pudo registrar la factura de compra.');
+      setError(textoError(err, 'No se pudo registrar la factura de compra.'));
     } finally {
       setGuardando(false);
     }
@@ -3052,7 +3391,7 @@ function ConteoCompletoForm({ usuario, insumos, depositos, stock, onClose }) {
 
       onClose();
     } catch (err) {
-      setError(err.message || 'No se pudo registrar el ajuste.');
+      setError(textoError(err, 'No se pudo registrar el ajuste.'));
     } finally {
       setGuardando(false);
     }
@@ -3158,7 +3497,7 @@ function AjusteRapidoForm({ usuario, insumos, depositos, stock, onClose }) {
 
       onClose();
     } catch (err) {
-      setError(err.message || 'No se pudo registrar el ajuste.');
+      setError(textoError(err, 'No se pudo registrar el ajuste.'));
     } finally {
       setGuardando(false);
     }
@@ -3695,7 +4034,7 @@ function UbicacionForm({ ubicacion, usuario, insumos, depositos, ubicaciones, pi
       }
       onClose();
     } catch (err) {
-      setError(err.message || 'No se pudo guardar.');
+      setError(textoError(err, 'No se pudo guardar.'));
     } finally {
       setGuardando(false);
     }
@@ -4432,7 +4771,7 @@ function NuevoUsuarioForm({ depositos, onClose }) {
       await secondaryAuth.signOut();
       onClose();
     } catch (err) {
-      setError(err.message || 'No se pudo crear el usuario.');
+      setError(textoError(err, 'No se pudo crear el usuario.'));
     } finally {
       setGuardando(false);
     }

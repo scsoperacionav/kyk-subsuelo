@@ -3,6 +3,39 @@
 Todas las versiones y qué cambió en cada una. El número de versión visible en
 el pie del menú lateral de la app corresponde a la última entrada de acá.
 
+## [2.5.0] - 2026-12-09 — Eliminar operaciones (Administrador)
+- Botón **Eliminar** en cada fila de Movimientos (solo rol Administrador).
+  Elimina la **operación completa** (todas las líneas con el mismo código) y
+  **corrige el stock** a como estaba antes de esa operación.
+- También borra lo relacionado: su comprobante (salida, ingreso, compra,
+  ajuste), las anulaciones que se le hicieron; en un **préstamo**, sus
+  devoluciones; en una **devolución**, lo devuelto se vuelve a sumar como
+  pendiente en el préstamo.
+- Antes de borrar muestra qué líneas se van y cómo queda el stock, y pide un
+  **motivo** obligatorio.
+- No deja eliminar un ingreso si parte de ese stock ya se usó (quedaría negativo).
+- Movimientos viejos sin código (antes de la 2.4) se eliminan de a uno.
+- Nueva pestaña **Eliminados** (Admin): registro de cada eliminación con
+  quién, cuándo, motivo, las líneas borradas y el stock corregido.
+- "Anular" sigue existiendo y es lo recomendado para operaciones reales
+  (deja rastro en el historial); "Eliminar" es para cargas de prueba o errores.
+- `firestore.rules`: el Admin puede borrar movimientos y comprobantes; nueva
+  colección `eliminaciones` → **volver a publicar las reglas**.
+
+## [2.4.1] - 2026-12-09 — corrección: préstamo a medias si faltan las reglas
+- **Problema**: si las reglas de la 2.4.0 no estaban publicadas, al registrar
+  un préstamo se descontaba el stock pero el préstamo no se guardaba
+  ("Missing or insufficient permissions"). Lo mismo podía pasar con una devolución.
+- Ahora el préstamo (y la devolución) se guarda **antes** de mover stock: si
+  la base no lo permite, falla sin tocar nada.
+- Los movimientos de préstamo que quedaron **huérfanos** (el stock se
+  descontó pero el préstamo no existe) muestran el botón **Anular** en
+  Movimientos, para devolver ese stock.
+- Mensajes de error en castellano: en vez de "Missing or insufficient
+  permissions" explica que probablemente faltan publicar las reglas, o que el
+  rol/depósito no lo permite.
+- Reglas: sin cambios respecto de 2.4.0 (hay que tenerlas publicadas).
+
 ## [2.4.0] - 2026-12-07 — Préstamos y códigos de operación
 - **Préstamos** (Movimientos → "+ Préstamo"): de qué depósito sale, a qué
   sector va, fecha, días de préstamo (calcula el vencimiento), motivo,

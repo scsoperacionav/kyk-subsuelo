@@ -29,6 +29,8 @@ const PERMISSIONS = {
   gestionarCategorias: [ROLES.ADMIN, ROLES.SUPERVISOR],
   registrarMovimiento: [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.ENCARGADO],
   anularMovimiento: [ROLES.ADMIN],
+  // Borra la operación completa y revierte el stock (queda registro en "eliminaciones")
+  eliminarMovimientos: [ROLES.ADMIN],
   exportarReportes: [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.CONSULTA],
   gestionarUsuarios: [ROLES.ADMIN],
   configurarMinimos: [ROLES.ADMIN, ROLES.SUPERVISOR],
