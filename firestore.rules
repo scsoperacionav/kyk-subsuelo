@@ -1,5 +1,5 @@
 // Reglas de seguridad de Firestore — Control de Stock (versión genérica multi-empresa)
-// Corresponde a la versión de la app: v2.5.0 (ver CHANGELOG.md) — nuevo: el Admin puede eliminar operaciones; colección eliminaciones
+// Corresponde a la versión de la app: v2.6.0 (ver CHANGELOG.md) — mismas reglas que 2.5.0
 //
 // Son LAS MISMAS para todas las empresas: cada empresa tiene su propio
 // proyecto de Firebase y se publican ahí (Firebase Console o

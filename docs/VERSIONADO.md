@@ -22,8 +22,8 @@ lateral y en **Configuración → Configuración técnica**).
 3. Commit y etiqueta:
    ```bash
    git add .
-   git commit -m "v2.5.0 - Eliminar operaciones"
-   git tag v2.5.0
+   git commit -m "v2.6.0 - Comprobantes A4"
+   git tag v2.6.0
    git push && git push --tags
    ```
 4. (Opcional) En GitHub → **Releases → Draft a new release** → elegir la
@@ -53,5 +53,5 @@ Conviene llevar una tabla simple de qué versión tiene cada empresa:
 
 | Empresa | Repo | Proyecto Firebase | Versión | Reglas publicadas |
 |---|---|---|---|---|
-| Paris | paris-p4b | paris-p4b | 2.5.0 | (pendiente 2.5.0) |
-| KYK Subsuelo | kyk-subsuelo | kyk-subsuelo | 2.5.0 | (pendiente 2.5.0) |
+| Paris | paris-p4b | paris-p4b | 2.6.0 | (pendiente 2.5.0) |
+| KYK Subsuelo | kyk-subsuelo | kyk-subsuelo | 2.6.0 | (pendiente 2.5.0) |

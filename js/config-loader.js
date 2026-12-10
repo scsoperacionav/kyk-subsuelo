@@ -309,6 +309,6 @@
       .map(([clave, def]) => ({ clave, ...def }));
   };
   window.slugArchivo = function (texto) {
-    return String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9-_]+/g, '_');
+    return String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9-_]+/g, '_').replace(/^_+|_+$/g, '');
   };
 })();

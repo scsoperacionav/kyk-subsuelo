@@ -3,6 +3,24 @@
 Todas las versiones y qué cambió en cada una. El número de versión visible en
 el pie del menú lateral de la app corresponde a la última entrada de acá.
 
+## [2.6.0] - 2026-12-09 — Comprobantes A4 para todas las operaciones
+- Comprobante **A4** imprimible para cada operación, todos con el mismo
+  formato: logo y nombre de la empresa, **código** en un recuadro, título,
+  datos, tabla de artículos, observación, **firmas** y pie con quién lo
+  registró, cuándo se imprimió y número de página.
+  - **Ingreso**: origen, documento/remito; firmas "Entregó" / "Recibió (depósito)".
+  - **Salida**: sector que recibe, entregado a; firmas "Entregó" / "Recibió".
+  - **Préstamo**: sale de, va a, entregado a, días, **vence el**, prestado /
+    devuelto / pendiente con totales, compromiso de devolución; dos firmas.
+  - **Devolución**: préstamo al que corresponde, lo devuelto y **lo que queda
+    pendiente** (o "préstamo completo"); firmas "Devolvió" / "Recibió".
+  - **Ajuste**: stock del sistema, contado y diferencia; firmas "Contó" / "Autorizó".
+  - **Anulación** y **Compra** (si la empresa usa valores) también.
+- Al registrar una operación aparece **"Imprimir comprobante"** en el aviso.
+- **Reimpresión**: botón "PDF" junto a cada código en Movimientos, y en las
+  listas de ingresos, salidas, préstamos (y sus devoluciones), ajustes y compras.
+- Reglas: sin cambios respecto de 2.5.0.
+
 ## [2.5.0] - 2026-12-09 — Eliminar operaciones (Administrador)
 - Botón **Eliminar** en cada fila de Movimientos (solo rol Administrador).
   Elimina la **operación completa** (todas las líneas con el mismo código) y
