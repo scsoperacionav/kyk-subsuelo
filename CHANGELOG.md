@@ -3,6 +3,19 @@
 Todas las versiones y qué cambió en cada una. El número de versión visible en
 el pie del menú lateral de la app corresponde a la última entrada de acá.
 
+## [2.7.1] - 2026-12-12 — Cambiar contraseña
+- Nueva opción **"Mi cuenta"** en el menú (todos los roles): datos del
+  usuario (nombre, email, rol, depósitos asignados) y **cambio de contraseña**.
+- Enlace **"Cambiar contraseña"** en el pie del menú, debajo del nombre.
+- Pide la contraseña actual (Firebase la exige para confirmar que es la
+  persona), la nueva y repetirla; mínimo 6 caracteres. Mensajes claros si la
+  actual es incorrecta, si son distintas o si hubo demasiados intentos.
+- "Mi cuenta" también tiene **Cerrar sesión**: en el celular el pie del menú
+  no se ve, así que antes no había forma de salir desde el teléfono.
+- Al crear un usuario, el texto de la contraseña provisoria indica que la
+  persona la puede cambiar desde "Mi cuenta".
+- Reglas: sin cambios.
+
 ## [2.7.0] - 2026-12-12 — Todo en MAYÚSCULAS
 - Todos los campos de texto convierten a **mayúsculas mientras se escribe**,
   y así se guardan (nombres, artículos, origen, entregado a, motivos,

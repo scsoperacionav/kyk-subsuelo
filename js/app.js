@@ -10,7 +10,7 @@ const { useState, useEffect, useMemo, useRef } = React;
 
 // Versión de la app: se actualiza a mano en cada tanda de cambios que se sube.
 // Ver CHANGELOG.md para el detalle de qué cambió en cada versión.
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.7.1';
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -157,6 +157,7 @@ const NAV_ITEMS = [
   { id: 'catalogosUbicacion', label: `Catálogos de ${L.sl('ubicacion')}`, permiso: 'gestionarCatalogosUbicacion', modulo: 'ubicaciones' },
   { id: 'usuarios', label: 'Usuarios', permiso: 'gestionarUsuarios' },
   { id: 'configuracion', label: 'Configuración', permiso: 'gestionarConfiguracion' },
+  { id: 'miCuenta', label: 'Mi cuenta', permiso: null },
 ];
 
 function vistaPermitida(id, usuario) {
@@ -207,6 +208,7 @@ function Sidebar({ vista, setVista, usuario, configuracion, colapsado, onToggleC
           <React.Fragment>
             <div>{usuario.nombre || usuario.email}</div>
             <span className="role-tag">{ROLE_LABELS[usuario.rol] || usuario.rol}</span>
+            <a href="#" className="link-cuenta" onClick={(e) => { e.preventDefault(); setVista('miCuenta'); }}>Cambiar contraseña</a>
           </React.Fragment>
         )}
         <button onClick={() => auth.signOut()} title={colapsado ? 'Cerrar sesión' : undefined}>
@@ -2954,6 +2956,119 @@ function BotonComprobante({ tipo, cabecera, codigo, etiqueta = 'PDF', estilo }) 
   );
 }
 
+// ---------------------------------------------------------------------------
+// Mi cuenta: datos del usuario y cambio de contraseña (cualquier rol)
+// Firebase exige confirmar la contraseña actual antes de cambiarla
+// (reauthenticateWithCredential) — así nadie la cambia en una sesión ajena abierta.
+// ---------------------------------------------------------------------------
+
+function mensajeErrorAuth(err) {
+  const c = (err && err.code) || '';
+  if (c.includes('wrong-password') || c.includes('invalid-credential') || c.includes('invalid-login-credentials')) return 'La contraseña actual no es correcta.';
+  if (c.includes('weak-password')) return 'La contraseña nueva es muy débil: usá al menos 6 caracteres.';
+  if (c.includes('too-many-requests')) return 'Demasiados intentos. Esperá unos minutos y volvé a probar.';
+  if (c.includes('requires-recent-login')) return 'Por seguridad, cerrá sesión, volvé a entrar y probá de nuevo.';
+  if (c.includes('network')) return 'Sin conexión. Revisá internet y volvé a intentar.';
+  return (err && err.message) || 'No se pudo cambiar la contraseña.';
+}
+
+function CambiarContrasenaForm() {
+  const [actual, setActual] = useState('');
+  const [nueva, setNueva] = useState('');
+  const [repetir, setRepetir] = useState('');
+  const [error, setError] = useState('');
+  const [ok, setOk] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardar(e) {
+    e.preventDefault();
+    setError('');
+    setOk('');
+    if (nueva.length < 6) { setError('La contraseña nueva tiene que tener al menos 6 caracteres.'); return; }
+    if (nueva !== repetir) { setError('Las dos contraseñas nuevas no coinciden.'); return; }
+    if (nueva === actual) { setError('La contraseña nueva tiene que ser distinta de la actual.'); return; }
+    const user = auth.currentUser;
+    if (!user) { setError('La sesión expiró. Volvé a iniciar sesión.'); return; }
+
+    setGuardando(true);
+    try {
+      const credencial = firebase.auth.EmailAuthProvider.credential(user.email, actual);
+      await user.reauthenticateWithCredential(credencial);
+      await user.updatePassword(nueva);
+      setActual('');
+      setNueva('');
+      setRepetir('');
+      setOk('Listo: tu contraseña se cambió. La próxima vez que entres usá la nueva.');
+    } catch (err) {
+      setError(mensajeErrorAuth(err));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={guardar} autoComplete="off">
+      <div className="field">
+        <label>Contraseña actual</label>
+        <input type="password" required autoComplete="current-password" value={actual} onChange={(e) => setActual(e.target.value)} />
+      </div>
+      <div className="field">
+        <label>Contraseña nueva</label>
+        <input type="password" required minLength={6} autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} />
+        <div className="hint">Mínimo 6 caracteres. Distingue mayúsculas de minúsculas.</div>
+      </div>
+      <div className="field">
+        <label>Repetir contraseña nueva</label>
+        <input type="password" required autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} />
+      </div>
+      {error && <div className="error-text">{error}</div>}
+      {ok && <div style={{ color: 'var(--ok, #1E7F4F)', fontSize: 13, marginBottom: 10 }}>✓ {ok}</div>}
+      <button className="btn btn-primary" disabled={guardando}>{guardando ? 'Guardando...' : 'Cambiar contraseña'}</button>
+    </form>
+  );
+}
+
+function MiCuentaView({ usuario, depositos }) {
+  const nombresDepositos = (usuario.depositosAsignados || [])
+    .map((id) => (depositos.find((d) => d.id === id) || {}).nombre)
+    .filter(Boolean);
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1>Mi cuenta</h1>
+          <p>Tus datos de acceso y cambio de contraseña.</p>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div className="card" style={{ flex: '1 1 300px', maxWidth: 420 }}>
+          <h2 style={{ fontSize: 15, marginTop: 0 }}>Datos</h2>
+          <div className="table-wrap" style={{ border: 'none' }}>
+            <table>
+              <tbody>
+                <tr><td style={{ color: 'var(--text-muted)' }}>Nombre</td><td>{usuario.nombre || '-'}</td></tr>
+                <tr><td style={{ color: 'var(--text-muted)' }}>Email</td><td>{usuario.email}</td></tr>
+                <tr><td style={{ color: 'var(--text-muted)' }}>Rol</td><td>{ROLE_LABELS[usuario.rol] || usuario.rol}</td></tr>
+                {usuario.rol === ROLES.ENCARGADO && (
+                  <tr><td style={{ color: 'var(--text-muted)' }}>{L.p('deposito')}</td><td>{nombresDepositos.join(', ') || '-'}</td></tr>
+                )}
+                <tr><td style={{ color: 'var(--text-muted)' }}>Empresa</td><td>{CONFIG.empresa.nombre}</td></tr>
+                <tr><td style={{ color: 'var(--text-muted)' }}>Versión</td><td>v{APP_VERSION}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="hint" style={{ margin: '8px 0 12px' }}>El nombre, el rol y {L.los('deposito')} los cambia un Administrador desde "Usuarios".</div>
+          <button className="btn btn-outline" onClick={() => auth.signOut()}>Cerrar sesión</button>
+        </div>
+        <div className="card" style={{ flex: '1 1 300px', maxWidth: 420 }}>
+          <h2 style={{ fontSize: 15, marginTop: 0 }}>Cambiar contraseña</h2>
+          <CambiarContrasenaForm />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Texto "origen / destino" de un movimiento: de dónde vino (ingreso) o a
 // quién se entregó (salida: sector + persona).
 function origenDestino(m) {
@@ -5144,7 +5259,7 @@ function NuevoUsuarioForm({ depositos, onClose }) {
         <div className="field">
           <label>Contraseña provisoria</label>
           <input type="text" data-sin-mayusculas required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          <div className="hint">Compartila con la persona; puede cambiarla luego desde su cuenta de Google/Firebase.</div>
+          <div className="hint">Compartila con la persona; después la puede cambiar ella misma desde "Mi cuenta" → Cambiar contraseña.</div>
         </div>
         <div className="field">
           <label>Rol</label>
@@ -5475,6 +5590,7 @@ function AppShell({ authUser, configuracion }) {
     case 'catalogosUbicacion': contenido = <CatalogosUbicacionView {...props} {...ubicacionesProps} />; break;
     case 'usuarios': contenido = <UsuariosView depositos={depositos} />; break;
     case 'configuracion': contenido = <ConfiguracionView configuracion={configuracion} />; break;
+    case 'miCuenta': contenido = <MiCuentaView usuario={usuario} depositos={depositos} />; break;
     default: contenido = <DashboardView {...props} onIrAPrestamos={irAPrestamos} />;
   }
 
