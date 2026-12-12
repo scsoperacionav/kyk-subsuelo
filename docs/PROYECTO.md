@@ -152,12 +152,13 @@ app **de la empresa correspondiente** — reutilizan los globals ya cargados
 - `cargar-stock-inicial.js`: insumos + stock existente como entradas iniciales.
 - `reset-datos-operativos.js`: vacía catálogos y stock para arrancar de cero (pide escribir el ID de la empresa).
 - `reset-insumos-y-stock.js`: borra solo insumos y stock.
+- `normalizar-mayusculas.js`: pasa a MAYÚSCULAS los catálogos cargados antes de la 2.7.0 (no toca el historial).
 
 Las colecciones inmutables (`movimientos`, `facturasCompra`, `salidas`, `entradas`, `ajustesInventario`) no se pueden borrar por script ni como Admin — se vacían con "Delete collection" en Firebase Console.
 
 ## 9. Versión actual
 
-- `APP_VERSION` en `js/app.js`: **2.6.0** (comprobantes A4 de todas las operaciones). Ver `VERSIONADO.md`.
+- `APP_VERSION` en `js/app.js`: **2.7.0** (todo el texto en mayúsculas). Ver `VERSIONADO.md`.
 - Historial completo: `CHANGELOG.md`.
 
 ## 10. Aprendizajes y decisiones de diseño clave

@@ -92,6 +92,9 @@
         columna: { habilitado: true, singular: 'Columna', plural: 'Columnas', genero: 'f', ejemplo: 'Ej: Columna 2' },
       },
     },
+    // Todo lo que se escribe en campos de texto se guarda en MAYÚSCULAS
+    // (excepto email, contraseñas, números y fechas).
+    formularios: { mayusculas: true },
     roles: { etiquetas: {} },
   };
 
@@ -308,6 +311,33 @@
       .filter(([, def]) => def.habilitado !== false)
       .map(([clave, def]) => ({ clave, ...def }));
   };
+  // --------------------------------------------------------------------------
+  // 5. Mayúsculas en todos los campos de texto (CONFIG.formularios.mayusculas)
+  // Se convierte mientras se escribe, ANTES de que React lea el valor, así lo
+  // que se guarda ya está en mayúsculas. Se excluyen email, contraseñas,
+  // números, fechas, y cualquier campo (o contenedor) con data-sin-mayusculas.
+  // Se usa el "setter" nativo para que React detecte el cambio normalmente.
+  // --------------------------------------------------------------------------
+  if (cfg.formularios && cfg.formularios.mayusculas) {
+    const TIPOS_EXCLUIDOS = ['email', 'password', 'url', 'number', 'date', 'datetime-local', 'time', 'month', 'week',
+      'file', 'checkbox', 'radio', 'range', 'color', 'hidden'];
+    const setterInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    const setterTextarea = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    document.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+      if (el.tagName === 'INPUT' && TIPOS_EXCLUIDOS.includes(String(el.type || 'text').toLowerCase())) return;
+      if (el.closest('[data-sin-mayusculas]')) return;
+      const valor = el.value;
+      const mayus = valor.toLocaleUpperCase(cfg.regional.locale);
+      if (valor === mayus) return;
+      const ini = el.selectionStart;
+      const fin = el.selectionEnd;
+      (el.tagName === 'INPUT' ? setterInput : setterTextarea).call(el, mayus);
+      try { el.setSelectionRange(ini, fin); } catch (err) { /* algunos tipos no admiten selección */ }
+    }, true);
+  }
+
   window.slugArchivo = function (texto) {
     return String(texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9-_]+/g, '_').replace(/^_+|_+$/g, '');
   };

@@ -156,6 +156,14 @@ ubicaciones: {
 > Hasta la v2.2 este módulo se llamaba "activos". Las configs viejas con
 > `modulos.activos` o `activos.ubicacion` se siguen leyendo.
 
+## `formularios`
+
+| Campo | Default | Uso |
+|---|---|---|
+| `mayusculas` | `true` | Todo lo que se escribe en campos de texto se convierte y guarda en MAYÚSCULAS. No afecta email, contraseñas, números ni fechas. Un campo puntual se excluye con el atributo `data-sin-mayusculas`. |
+
+Para pasar a mayúsculas los catálogos cargados antes: `scripts/normalizar-mayusculas.js`.
+
 ## `roles.etiquetas`
 Cambia solo el **nombre** visible de cada rol:
 ```js

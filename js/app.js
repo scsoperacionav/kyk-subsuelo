@@ -10,7 +10,7 @@ const { useState, useEffect, useMemo, useRef } = React;
 
 // Versión de la app: se actualiza a mano en cada tanda de cambios que se sube.
 // Ver CHANGELOG.md para el detalle de qué cambió en cada versión.
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.7.0';
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -4724,6 +4724,7 @@ function ResumenConfiguracion() {
     ['Control de valores', CONFIG.controlValores ? `Sí — ${CONFIG.regional.moneda.codigo} (${formatMoneda(1234567.891)})` : 'No (solo cantidades)'],
     ['Identificador fiscal', CONFIG.regional.identificadorFiscal],
     ['Ingreso sin factura', CONFIG.movimientos.entradaManual ? 'Sí' : 'No'],
+    ['Texto en mayúsculas', CONFIG.formularios.mayusculas ? 'Sí' : 'No'],
     ['Versión de la app', APP_VERSION],
   ];
   return (
@@ -5142,7 +5143,7 @@ function NuevoUsuarioForm({ depositos, onClose }) {
         </div>
         <div className="field">
           <label>Contraseña provisoria</label>
-          <input type="text" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <input type="text" data-sin-mayusculas required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           <div className="hint">Compartila con la persona; puede cambiarla luego desde su cuenta de Google/Firebase.</div>
         </div>
         <div className="field">

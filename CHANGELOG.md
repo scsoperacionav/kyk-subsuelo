@@ -3,6 +3,19 @@
 Todas las versiones y qué cambió en cada una. El número de versión visible en
 el pie del menú lateral de la app corresponde a la última entrada de acá.
 
+## [2.7.0] - 2026-12-12 — Todo en MAYÚSCULAS
+- Todos los campos de texto convierten a **mayúsculas mientras se escribe**,
+  y así se guardan (nombres, artículos, origen, entregado a, motivos,
+  observaciones, documentos, catálogos, etc.). Respeta acentos y la ñ.
+- No se tocan: **email**, **contraseñas** (incluida la provisoria al crear un
+  usuario), números y fechas.
+- Se puede desactivar por empresa con `formularios.mayusculas: false`.
+- Nuevo script `scripts/normalizar-mayusculas.js` para pasar a mayúsculas lo
+  ya cargado en los catálogos (artículos, categorías y subcategorías,
+  depósitos, sectores, orígenes, pisos/racks/filas/columnas y ubicaciones).
+  Avisa si quedan nombres repetidos. El historial de movimientos no se modifica.
+- Reglas: sin cambios respecto de 2.5.0.
+
 ## [2.6.0] - 2026-12-09 — Comprobantes A4 para todas las operaciones
 - Comprobante **A4** imprimible para cada operación, todos con el mismo
   formato: logo y nombre de la empresa, **código** en un recuadro, título,
