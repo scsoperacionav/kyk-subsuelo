@@ -45,7 +45,7 @@
     tema: { primario: '#101B33', acento: '#C77D14' },
     modulos: {
       compras: true, proveedores: true, sectores: true, reportes: true,
-      tomaInventario: true, ajusteInventario: true, ubicaciones: true, prestamos: true,
+      tomaInventario: true, ajusteInventario: true, ubicaciones: true, prestamos: true, reposicion: true,
     },
     movimientos: {
       entradaManual: undefined,
@@ -78,9 +78,13 @@
       digitos: 5,
       prefijos: {
         ingreso: 'ING', salida: 'SAL', prestamo: 'PRE', devolucion: 'DEV',
-        ajuste: 'AJU', compra: 'COM', anulacion: 'ANU',
+        ajuste: 'AJU', compra: 'COM', anulacion: 'ANU', reposicion: 'REP',
       },
     },
+    // Reposición: cantidad sugerida para reponer
+    //   'alerta' → hasta mínimo × factorAlertaMedia (sale de la alerta amarilla)
+    //   'minimo' → solo hasta el mínimo
+    reposicion: { objetivo: 'alerta' },
     // Ubicaciones físicas de los artículos (Depósito → Piso → Rack → Fila → Columna)
     ubicaciones: {
       prefijoCodigo: 'UBI',

@@ -3,6 +3,30 @@
 Todas las versiones y qué cambió en cada una. El número de versión visible en
 el pie del menú lateral de la app corresponde a la última entrada de acá.
 
+## [2.8.0] - 2026-12-16 — Reposición
+- **Panel general**: la tabla "Artículos por debajo del mínimo" tiene **filtro
+  por categoría**, una columna Categoría y el botón "Ir a Reposición".
+- Nueva página **Reposición** (menú):
+  - **Para reponer**: artículos en o por debajo del stock mínimo, **agrupados
+    por categoría**, con stock, mínimo, faltante y cantidad **sugerida**.
+    Filtros por categoría, depósito y buscador; opción "Incluir próximos al
+    mínimo" (alerta amarilla). Se marca por artículo o la categoría entera.
+  - Se indica la **cantidad a reponer** de cada uno (por defecto la sugerida)
+    y se genera una **Solicitud de reposición** (código `REP-00001`) con
+    fecha, a quién se solicita, solicitante y observación.
+  - Los artículos que ya están en una solicitud pendiente muestran su código.
+  - **Solicitudes**: pendientes / atendidas / anuladas, ver detalle, **imprimir
+    en A4** (firmas Solicitó / Autorizó), anular o marcar atendida.
+  - **Recibir (cargar ingreso)**: abre el Ingreso con los artículos y cantidades
+    de la solicitud ya cargados (editables) y el código REP como documento; al
+    guardarlo, la solicitud queda **Atendida** con el código del ingreso.
+- Cambio: "por debajo del mínimo" ahora considera solo artículos con **mínimo
+  mayor a 0** (antes un artículo con mínimo 0 y stock 0 aparecía como alerta).
+- Una solicitud es para un solo depósito (si hay varios, una por cada uno).
+- Config: módulo `reposicion`, `reposicion.objetivo` ('alerta' o 'minimo') y
+  prefijo `REP` en `codigos`.
+- `firestore.rules`: nueva colección `solicitudesReposicion` → **volver a publicar las reglas**.
+
 ## [2.7.1] - 2026-12-12 — Cambiar contraseña
 - Nueva opción **"Mi cuenta"** en el menú (todos los roles): datos del
   usuario (nombre, email, rol, depósitos asignados) y **cambio de contraseña**.

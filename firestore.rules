@@ -1,5 +1,5 @@
 // Reglas de seguridad de Firestore — Control de Stock (versión genérica multi-empresa)
-// Corresponde a la versión de la app: v2.7.1 (ver CHANGELOG.md) — mismas reglas que 2.5.0
+// Corresponde a la versión de la app: v2.8.0 (ver CHANGELOG.md) — nuevo: solicitudesReposicion
 //
 // Son LAS MISMAS para todas las empresas: cada empresa tiene su propio
 // proyecto de Firebase y se publican ahí (Firebase Console o
@@ -184,6 +184,17 @@ service cloud.firestore {
       );
       allow update: if false;
       // Solo el Admin, desde "Eliminar" en Movimientos (queda registro en eliminaciones)
+      allow delete: if esUsuarioActivo() && isAdmin();
+    }
+
+    // ---------- SOLICITUDES DE REPOSICIÓN (no mueven stock) ----------
+    match /solicitudesReposicion/{id} {
+      allow read: if isSignedIn();
+      allow create: if esUsuarioActivo() && (isAdminOrSupervisor() || isEncargado());
+      // Solo cambia el estado (atendida / anulada) y con qué ingreso se recibió
+      allow update: if esUsuarioActivo() && (isAdminOrSupervisor() || isEncargado())
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['estado', 'ingresoCodigo', 'fechaCambioEstado', 'cambioEstadoPor']);
       allow delete: if esUsuarioActivo() && isAdmin();
     }
 

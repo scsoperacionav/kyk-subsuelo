@@ -10,7 +10,7 @@ const { useState, useEffect, useMemo, useRef } = React;
 
 // Versión de la app: se actualiza a mano en cada tanda de cambios que se sube.
 // Ver CHANGELOG.md para el detalle de qué cambió en cada versión.
-const APP_VERSION = '2.7.1';
+const APP_VERSION = '2.8.0';
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -147,6 +147,7 @@ const NAV_ITEMS = [
   { id: 'movimientos', label: 'Movimientos', permiso: null },
   { id: 'compras', label: 'Compras', permiso: 'registrarCompra', modulo: 'compras' },
   { id: 'insumos', label: L.p('insumo'), permiso: null },
+  { id: 'reposicion', label: 'Reposición', permiso: null, modulo: 'reposicion' },
   { id: 'depositos', label: L.p('deposito'), permiso: null },
   { id: 'sectores', label: L.p('sector'), permiso: null, modulo: 'sectores' },
   { id: 'proveedores', label: L.p('proveedor'), permiso: null, modulo: 'proveedores' },
@@ -224,25 +225,20 @@ function Sidebar({ vista, setVista, usuario, configuracion, colapsado, onToggleC
 // Dashboard
 // ---------------------------------------------------------------------------
 
-function DashboardView({ usuario, insumos, depositos, stock, prestamosAbiertos = [], onIrAPrestamos }) {
+function DashboardView({ usuario, insumos, depositos, stock, categorias = [], prestamosAbiertos = [], onIrAPrestamos, onIrAReposicion }) {
+  const [filtroCategoria, setFiltroCategoria] = useState('');
   const conPrestamos = moduloActivo('prestamos');
   const prestamosVisibles = prestamosAbiertos.filter((p) => puedeVerDeposito(usuario, p.depositoId));
   const prestamosVencidos = prestamosVisibles.filter((p) => situacionPrestamo(p).clave === 'vencido');
   const depositosVisiblesList = useMemo(() => depositosVisibles(usuario, depositos), [usuario, depositos]);
 
-  const filas = useMemo(() => {
-    const out = [];
-    insumos.forEach((insumo) => {
-      depositosVisiblesList.forEach((dep) => {
-        const s = stock[stockDocId(insumo.id, dep.id)];
-        const cantidad = s ? s.cantidad : 0;
-        out.push({ insumo, deposito: dep, cantidad });
-      });
-    });
-    return out;
-  }, [insumos, depositosVisiblesList, stock]);
-
-  const bajoMinimo = filas.filter((f) => f.cantidad <= f.insumo.stockMinimo);
+  // Mismo cálculo que la página Reposición (solo artículos con mínimo > 0)
+  const bajoMinimoTodos = useMemo(
+    () => calcularFaltantes({ insumos, depositosVisiblesList, stock, categorias, incluirProximos: false }),
+    [insumos, depositosVisiblesList, stock, categorias],
+  );
+  const bajoMinimo = bajoMinimoTodos;
+  const bajoMinimoFiltrado = bajoMinimoTodos.filter((f) => filtraCategoria(f, filtroCategoria));
   const totalInsumos = insumos.length;
   const totalDepositos = depositosVisiblesList.length;
 
@@ -285,19 +281,28 @@ function DashboardView({ usuario, insumos, depositos, stock, prestamosAbiertos =
       {conPrestamos && <PanelPrestamos usuario={usuario} prestamosAbiertos={prestamosAbiertos} onIrAPrestamos={onIrAPrestamos} />}
 
       <div className="card" style={{ marginBottom: 22 }}>
-        <h2 style={{ fontSize: 15, marginTop: 0 }}>{L.p('insumo')} por debajo del mínimo</h2>
-        {bajoMinimo.length === 0 ? (
-          <EmptyState text={`No hay ${L.pl('insumo')} por debajo del mínimo en este momento.`} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+          <h2 style={{ fontSize: 15, margin: 0 }}>{L.p('insumo')} por debajo del mínimo</h2>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {bajoMinimo.length > 0 && <SelectorCategoria categorias={categorias} valor={filtroCategoria} onChange={setFiltroCategoria} />}
+            {bajoMinimo.length > 0 && onIrAReposicion && moduloActivo('reposicion') && (
+              <button className="btn btn-outline" style={{ padding: '6px 10px', fontSize: 12.5 }} onClick={onIrAReposicion}>Ir a Reposición</button>
+            )}
+          </div>
+        </div>
+        {bajoMinimoFiltrado.length === 0 ? (
+          <EmptyState text={bajoMinimo.length === 0 ? `No hay ${L.pl('insumo')} por debajo del mínimo en este momento.` : 'No hay artículos por debajo del mínimo en esta categoría.'} />
         ) : (
           <div className="table-wrap" style={{ border: 'none' }}>
             <table>
               <thead>
-                <tr><th>{L.s('insumo')}</th><th>{L.s('deposito')}</th><th>Stock actual</th><th>Mínimo</th></tr>
+                <tr><th>{L.s('insumo')}</th><th>Categoría</th><th>{L.s('deposito')}</th><th>Stock actual</th><th>Mínimo</th></tr>
               </thead>
               <tbody>
-                {bajoMinimo.map((f) => (
+                {bajoMinimoFiltrado.map((f) => (
                   <tr key={f.insumo.id + f.deposito.id}>
                     <td>{f.insumo.nombre}</td>
+                    <td>{f.categoriaNombre}</td>
                     <td>{f.deposito.nombre}</td>
                     <td className="qty">
                       <span className={`bin-tag ${claseNivelStock(f.cantidad, f.insumo.stockMinimo)}`}>{f.cantidad} {f.insumo.unidadMedida}</span>
@@ -1094,7 +1099,7 @@ async function registrarMovimiento({
 
 const TIPOS_OPERACION = {
   ingreso: 'Ingreso', salida: 'Salida', prestamo: 'Préstamo', devolucion: 'Devolución',
-  ajuste: 'Ajuste', compra: 'Compra', anulacion: 'Anulación',
+  ajuste: 'Ajuste', compra: 'Compra', anulacion: 'Anulación', reposicion: 'Solicitud de reposición',
 };
 
 async function siguienteCodigoOperacion(tipo) {
@@ -1426,15 +1431,25 @@ function SalidasRegistradasTabla({ usuario, configuracion }) {
 // elige de la lista (o "Otro" y se escribe); si no, es texto libre.
 const ORIGEN_OTRO = '__otro__';
 
-function RegistrarEntradaForm({ usuario, insumos, depositos, proveedores, onClose }) {
+function RegistrarEntradaForm({ usuario, insumos, depositos, proveedores, onClose, inicial }) {
   const depositosOperables = depositos.filter((d) => puedeOperarDeposito(usuario, d.id));
   const conProveedores = moduloActivo('proveedores') && proveedores.length > 0;
   const conValores = !!CONFIG.controlValores;
+  // "inicial" permite abrir el ingreso ya completado (p. ej. desde una solicitud de reposición)
+  const origenInicial = inicial && inicial.origenTexto
+    ? proveedores.find((p) => p.nombre.trim().toLowerCase() === inicial.origenTexto.trim().toLowerCase())
+    : null;
   const [cabecera, setCabecera] = useState({
-    depositoId: depositosOperables[0]?.id || '', fecha: hoyISO(),
-    origenId: '', origenTexto: '', referencia: '', motivo: '',
+    depositoId: (inicial && inicial.depositoId && depositosOperables.some((d) => d.id === inicial.depositoId) ? inicial.depositoId : depositosOperables[0]?.id) || '',
+    fecha: hoyISO(),
+    origenId: origenInicial ? origenInicial.id : (inicial && inicial.origenTexto && conProveedores ? '__otro__' : ''),
+    origenTexto: origenInicial ? '' : ((inicial && inicial.origenTexto) || ''),
+    referencia: (inicial && inicial.referencia) || '',
+    motivo: (inicial && inicial.motivo) || '',
   });
-  const [lineas, setLineas] = useState([{ key: nuevaClave(), insumoTexto: '', cantidad: '', precioUnitario: '', foto: null }]);
+  const [lineas, setLineas] = useState(() => (inicial && inicial.lineas && inicial.lineas.length
+    ? inicial.lineas.map((l) => ({ key: nuevaClave(), insumoTexto: l.insumoTexto, cantidad: l.cantidad, precioUnitario: '', foto: null }))
+    : [{ key: nuevaClave(), insumoTexto: '', cantidad: '', precioUnitario: '', foto: null }]));
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const puedeCrearInsumos = tienePermiso(usuario.rol, 'gestionarInsumos');
@@ -2624,7 +2639,7 @@ let CONFIGURACION_EMPRESA = {};
 
 const COLECCION_POR_OPERACION = {
   salida: 'salidas', ingreso: 'entradas', prestamo: 'prestamos', devolucion: 'devoluciones',
-  ajuste: 'ajustesInventario', compra: 'facturasCompra',
+  ajuste: 'ajustesInventario', compra: 'facturasCompra', reposicion: 'solicitudesReposicion',
 };
 
 function fechaTexto(valor) {
@@ -2884,6 +2899,22 @@ const COMPROBANTES = {
     firmas: [{ titulo: 'Recibió (depósito)', nombre: c.usuarioNombre }],
   }),
 
+  reposicion: (c) => ({
+    titulo: 'Solicitud de reposición',
+    datos: [
+      ['Fecha', fechaTexto(c.fecha)], [L.s('deposito'), (c.depositosNombres || []).join(', ')],
+      ['Solicitado por', c.solicitante], ['Se solicita a', c.para],
+      ['Estado', (ESTADOS_SOLICITUD[c.estado] || ESTADOS_SOLICITUD.pendiente).etiqueta], ['Ingreso', c.ingresoCodigo],
+    ],
+    observacion: c.observacion,
+    tabla: {
+      head: ['#', L.s('insumo'), 'Categoría', 'Stock', 'Mínimo', 'A reponer'],
+      body: (c.detalle || []).map((d, i) => [i + 1, d.insumoNombre, d.categoriaNombre, cant(d.stockActual), cant(d.minimo), cant(d.cantidad, d.unidad)]),
+      columnStyles: { 0: { cellWidth: 10 }, 3: { halign: 'right', cellWidth: 20 }, 4: { halign: 'right', cellWidth: 20 }, 5: { halign: 'right', cellWidth: 32, fontStyle: 'bold' } },
+    },
+    firmas: [{ titulo: 'Solicitó', nombre: c.solicitante }, { titulo: 'Autorizó', nombre: '' }],
+  }),
+
   // Las anulaciones no tienen cabecera: se arman con sus movimientos
   anulacion: (c) => ({
     titulo: 'Comprobante de anulación',
@@ -3069,6 +3100,488 @@ function MiCuentaView({ usuario, depositos }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Reposición: artículos por debajo del stock mínimo y solicitudes de reposición
+//
+//  - "Para reponer": lista agrupada por categoría de lo que está en o por
+//    debajo del mínimo (opcionalmente también lo "próximo al mínimo"), con la
+//    cantidad sugerida y un campo para indicar cuánto reponer.
+//  - Con lo marcado se genera una SOLICITUD DE REPOSICIÓN (código REP-xxxxx,
+//    colección "solicitudesReposicion") imprimible en A4.
+//  - Cuando llega la mercadería, desde la solicitud se carga el INGRESO con
+//    los artículos ya completados y la solicitud queda "Atendida".
+// ---------------------------------------------------------------------------
+
+const ESTADOS_SOLICITUD = {
+  pendiente: { etiqueta: 'Pendiente', clase: 'mid' },
+  atendida: { etiqueta: 'Atendida', clase: '' },
+  anulada: { etiqueta: 'Anulada', clase: 'low' },
+};
+
+function nombreCategoriaDe(categorias, id) {
+  const c = categorias.find((x) => x.id === id);
+  return c ? c.nombre : 'Sin categoría';
+}
+
+// Filas artículo × depósito en o por debajo del mínimo (nivel "bajo") y, si se
+// pide, las próximas al mínimo (nivel "medio"). Solo artículos con mínimo > 0.
+// Se evalúan los depósitos donde el artículo tiene stock registrado; si nunca
+// tuvo stock en ninguno, se lo muestra en cada depósito visible.
+function calcularFaltantes({ insumos, depositosVisiblesList, stock, categorias, incluirProximos }) {
+  const factor = Number(CONFIG.insumos.factorAlertaMedia) || 1.5;
+  const objetivoHastaAlerta = (CONFIG.reposicion.objetivo || 'alerta') === 'alerta';
+  const out = [];
+  insumos.forEach((insumo) => {
+    const minimo = Number(insumo.stockMinimo) || 0;
+    if (minimo <= 0 || insumo.activo === false) return;
+    const conStock = depositosVisiblesList.filter((d) => stock[stockDocId(insumo.id, d.id)]);
+    const deps = conStock.length > 0 ? conStock : depositosVisiblesList;
+    deps.forEach((dep) => {
+      const s = stock[stockDocId(insumo.id, dep.id)];
+      const cantidad = s ? Number(s.cantidad) || 0 : 0;
+      const nivel = cantidad <= minimo ? 'bajo' : (cantidad <= minimo * factor ? 'medio' : 'ok');
+      if (nivel === 'ok' || (nivel === 'medio' && !incluirProximos)) return;
+      const objetivo = objetivoHastaAlerta ? minimo * factor : minimo;
+      const sugerido = Math.max(1, Math.ceil(objetivo - cantidad));
+      out.push({
+        clave: `${insumo.id}_${dep.id}`, insumo, deposito: dep, cantidad, minimo, nivel,
+        faltante: Math.max(0, Number((minimo - cantidad).toFixed(3))), sugerido,
+        categoriaId: insumo.categoriaId || '', categoriaNombre: nombreCategoriaDe(categorias, insumo.categoriaId),
+      });
+    });
+  });
+  return out.sort((a, b) => a.categoriaNombre.localeCompare(b.categoriaNombre) || a.insumo.nombre.localeCompare(b.insumo.nombre));
+}
+
+function SelectorCategoria({ categorias, valor, onChange, incluirTodas = true }) {
+  return (
+    <select value={valor} onChange={(e) => onChange(e.target.value)}>
+      {incluirTodas && <option value="">Todas las categorías</option>}
+      {categorias.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+      <option value="__sin__">Sin categoría</option>
+    </select>
+  );
+}
+
+function filtraCategoria(fila, filtro) {
+  if (!filtro) return true;
+  if (filtro === '__sin__') return !fila.categoriaId;
+  return fila.categoriaId === filtro;
+}
+
+function NuevaSolicitudModal({ usuario, filas, cantidades, proveedores, onClose }) {
+  const conProveedores = moduloActivo('proveedores') && proveedores.length > 0;
+  const [cabecera, setCabecera] = useState({ fecha: hoyISO(), paraId: '', paraTexto: '', observacion: '', solicitante: usuario.nombre || usuario.email });
+  const [cant, setCant] = useState(() => Object.fromEntries(filas.map((f) => [f.clave, cantidades[f.clave] != null ? cantidades[f.clave] : String(f.sugerido)])));
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardar(e) {
+    e.preventDefault();
+    setError('');
+    const lineas = filas.filter((f) => Number(cant[f.clave]) > 0);
+    if (lineas.length === 0) { setError('Indicá la cantidad a reponer en al menos un artículo.'); return; }
+    const para = conProveedores && cabecera.paraId && cabecera.paraId !== '__otro__'
+      ? (proveedores.find((p) => p.id === cabecera.paraId) || {}).nombre || ''
+      : cabecera.paraTexto.trim();
+    const depositosIds = [...new Set(lineas.map((f) => f.deposito.id))];
+    if (depositosIds.length > 1) {
+      setError(`Una solicitud es para un solo ${L.sl('deposito')}. Filtrá por ${L.sl('deposito')} y generá una solicitud para cada uno.`);
+      return;
+    }
+    setGuardando(true);
+    try {
+      const codigo = await siguienteCodigoOperacion('reposicion');
+      await db.collection('solicitudesReposicion').add({
+        codigo, fecha: cabecera.fecha, estado: 'pendiente',
+        para, solicitante: cabecera.solicitante.trim(), observacion: cabecera.observacion.trim(),
+        depositosIds,
+        depositosNombres: [...new Set(lineas.map((f) => f.deposito.nombre))],
+        detalle: lineas.map((f) => ({
+          insumoId: f.insumo.id, insumoNombre: f.insumo.nombre, unidad: f.insumo.unidadMedida || '',
+          categoriaNombre: f.categoriaNombre, depositoId: f.deposito.id, depositoNombre: f.deposito.nombre,
+          stockActual: f.cantidad, minimo: f.minimo, cantidad: Number(cant[f.clave]),
+        })),
+        usuarioId: usuario.uid, usuarioNombre: usuario.nombre || usuario.email,
+        fechaRegistro: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+      onClose(codigo);
+    } catch (err) {
+      setError(textoError(err, 'No se pudo guardar la solicitud.'));
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <Modal title="Nueva solicitud de reposición" onClose={() => onClose()} wide>
+      <form onSubmit={guardar}>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <div className="field" style={{ flex: 1 }}>
+            <label>Fecha</label>
+            <input type="date" required value={cabecera.fecha} onChange={(e) => setCabecera({ ...cabecera, fecha: e.target.value })} />
+          </div>
+          <div className="field" style={{ flex: 2 }}>
+            <label>Se solicita a (opcional)</label>
+            {conProveedores && (
+              <select value={cabecera.paraId} onChange={(e) => setCabecera({ ...cabecera, paraId: e.target.value })}>
+                <option value="">Sin indicar</option>
+                {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                <option value="__otro__">Otro (escribir)…</option>
+              </select>
+            )}
+            {(!conProveedores || cabecera.paraId === '__otro__') && (
+              <input style={conProveedores ? { marginTop: 6 } : undefined} value={cabecera.paraTexto} onChange={(e) => setCabecera({ ...cabecera, paraTexto: e.target.value })} placeholder="Ej: compras, casa central, proveedor" />
+            )}
+          </div>
+          <div className="field" style={{ flex: 2 }}>
+            <label>Solicitado por</label>
+            <input required value={cabecera.solicitante} onChange={(e) => setCabecera({ ...cabecera, solicitante: e.target.value })} />
+          </div>
+        </div>
+        <div className="field">
+          <label>Observación (opcional)</label>
+          <input value={cabecera.observacion} onChange={(e) => setCabecera({ ...cabecera, observacion: e.target.value })} placeholder="Ej: urgente para fin de mes" />
+        </div>
+        <div className="table-wrap" style={{ marginBottom: 12, maxHeight: '45vh', overflowY: 'auto' }}>
+          <table>
+            <thead><tr><th>{L.s('insumo')}</th><th>Categoría</th><th>{L.s('deposito')}</th><th>Stock</th><th>Mínimo</th><th style={{ width: 120 }}>A reponer</th></tr></thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.clave}>
+                  <td>{f.insumo.nombre}</td>
+                  <td>{f.categoriaNombre}</td>
+                  <td>{f.deposito.nombre}</td>
+                  <td className="qty"><span className={`bin-tag ${f.nivel === 'bajo' ? 'low' : 'mid'}`}>{f.cantidad}</span></td>
+                  <td className="qty">{f.minimo}</td>
+                  <td><input type="number" min="0" step="0.01" value={cant[f.clave]} onChange={(e) => setCant({ ...cant, [f.clave]: e.target.value })} style={{ width: 100 }} /> <span className="hint">{f.insumo.unidadMedida}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {error && <div className="error-text">{error}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={() => onClose()}>Cancelar</button>
+          <button className="btn btn-primary" disabled={guardando}>{guardando ? 'Guardando...' : 'Generar solicitud'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function SolicitudDetalleModal({ solicitud, usuario, onRecibir, onClose }) {
+  const est = ESTADOS_SOLICITUD[solicitud.estado] || ESTADOS_SOLICITUD.pendiente;
+  const puedeOperar = tienePermiso(usuario.rol, 'registrarMovimiento');
+
+  async function cambiarEstado(estado) {
+    const texto = estado === 'anulada' ? '¿Anular esta solicitud? Queda registrada como anulada.' : '¿Marcar la solicitud como atendida sin cargar un ingreso?';
+    if (!confirm(texto)) return;
+    try {
+      await db.collection('solicitudesReposicion').doc(solicitud.id).update({
+        estado, fechaCambioEstado: hoyISO(), cambioEstadoPor: usuario.nombre || usuario.email,
+      });
+      onClose();
+    } catch (err) {
+      alert(textoError(err, 'No se pudo actualizar la solicitud.'));
+    }
+  }
+
+  return (
+    <Modal title={`Solicitud de reposición ${solicitud.codigo}`} onClose={onClose} wide>
+      <div style={{ marginBottom: 10 }}><span className={`bin-tag ${est.clase}`}>{est.etiqueta}</span>
+        {solicitud.ingresoCodigo && <span className="hint" style={{ marginLeft: 8 }}>Ingreso {solicitud.ingresoCodigo}</span>}
+      </div>
+      <div className="filters-row" style={{ marginBottom: 10, fontSize: 13 }}>
+        <div><strong>Fecha:</strong> {fechaCorta(solicitud.fecha)}</div>
+        <div><strong>Solicitado por:</strong> {solicitud.solicitante || '-'}</div>
+        {solicitud.para && <div><strong>Se solicita a:</strong> {solicitud.para}</div>}
+      </div>
+      {solicitud.observacion && <div style={{ marginBottom: 10, fontSize: 13.5 }}><strong>Observación:</strong> {solicitud.observacion}</div>}
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>{L.s('insumo')}</th><th>Categoría</th><th>{L.s('deposito')}</th><th>Stock al pedir</th><th>Mínimo</th><th>Solicitado</th></tr></thead>
+          <tbody>
+            {(solicitud.detalle || []).map((d, i) => (
+              <tr key={i}>
+                <td>{d.insumoNombre}</td><td>{d.categoriaNombre}</td><td>{d.depositoNombre}</td>
+                <td className="qty">{d.stockActual}</td><td className="qty">{d.minimo}</td>
+                <td className="qty"><strong>{d.cantidad} {d.unidad}</strong></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
+        {solicitud.estado === 'pendiente' && puedeOperar && (
+          <React.Fragment>
+            <button className="btn btn-outline" style={{ color: 'var(--danger)' }} onClick={() => cambiarEstado('anulada')}>Anular</button>
+            <button className="btn btn-outline" onClick={() => cambiarEstado('atendida')}>Marcar atendida</button>
+          </React.Fragment>
+        )}
+        <BotonComprobante tipo="reposicion" cabecera={solicitud} etiqueta="Imprimir solicitud" estilo={{ padding: '8px 14px', fontSize: 13 }} />
+        {solicitud.estado === 'pendiente' && puedeOperar && CONFIG.movimientos.entradaManual && (
+          <button className="btn btn-primary" onClick={() => onRecibir(solicitud)}>Recibir (cargar ingreso)</button>
+        )}
+        <button className="btn btn-outline" onClick={onClose}>Cerrar</button>
+      </div>
+    </Modal>
+  );
+}
+
+function SolicitudesReposicionTabla({ usuario, solicitudes, onRecibir }) {
+  const [filtro, setFiltro] = useState('pendiente');
+  const [ver, setVer] = useState(null);
+  const verActual = ver ? solicitudes.find((s) => s.id === ver.id) || ver : null;
+  const visibles = solicitudes
+    .filter((s) => !filtro || s.estado === filtro)
+    .filter((s) => (s.depositosIds || []).some((id) => puedeVerDeposito(usuario, id)) || !(s.depositosIds || []).length);
+
+  return (
+    <div>
+      <div className="filters-row">
+        <select value={filtro} onChange={(e) => setFiltro(e.target.value)}>
+          <option value="pendiente">Pendientes</option>
+          <option value="atendida">Atendidas</option>
+          <option value="anulada">Anuladas</option>
+          <option value="">Todas</option>
+        </select>
+      </div>
+      <div className="table-wrap">
+        {visibles.length === 0 ? <EmptyState text="No hay solicitudes para este filtro." /> : (
+          <table>
+            <thead><tr><th>Código</th><th>Fecha</th><th>{L.p('deposito')}</th><th>Se solicita a</th><th>Ítems</th><th>Solicitado por</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              {visibles.map((s) => {
+                const est = ESTADOS_SOLICITUD[s.estado] || ESTADOS_SOLICITUD.pendiente;
+                return (
+                  <tr key={s.id}>
+                    <td className="qty" style={{ fontSize: 12 }}>{s.codigo}</td>
+                    <td>{fechaCorta(s.fecha)}</td>
+                    <td>{(s.depositosNombres || []).join(', ')}</td>
+                    <td>{s.para || '-'}</td>
+                    <td className="qty">{(s.detalle || []).length}</td>
+                    <td>{s.solicitante || s.usuarioNombre}</td>
+                    <td><span className={`bin-tag ${est.clase}`}>{est.etiqueta}</span>{s.ingresoCodigo && <div className="hint">{s.ingresoCodigo}</div>}</td>
+                    <td style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVer(s)}>Ver</button>
+                      <BotonComprobante tipo="reposicion" cabecera={s} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {verActual && (
+        <SolicitudDetalleModal
+          solicitud={verActual} usuario={usuario}
+          onRecibir={(s) => { setVer(null); onRecibir(s); }}
+          onClose={() => setVer(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReposicionView({ usuario, insumos, depositos, categorias, stock, proveedores, tabInicial }) {
+  const [tab, setTab] = useState(tabInicial || 'reponer');
+  const [filtroCategoria, setFiltroCategoria] = useState('');
+  const [filtroDeposito, setFiltroDeposito] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [incluirProximos, setIncluirProximos] = useState(false);
+  const [seleccion, setSeleccion] = useState(new Set());
+  const [cantidades, setCantidades] = useState({});
+  const [modalSolicitud, setModalSolicitud] = useState(false);
+  const [recibir, setRecibir] = useState(null);
+  const [aviso, setAviso] = useState(null); // { texto, codigo, tipo }
+  const [solicitudes, setSolicitudes] = useState([]);
+
+  const depositosVisiblesList = useMemo(() => depositosVisibles(usuario, depositos), [usuario, depositos]);
+  const puedeSolicitar = tienePermiso(usuario.rol, 'registrarMovimiento');
+
+  useEffect(() => {
+    const unsub = db.collection('solicitudesReposicion').orderBy('fechaRegistro', 'desc').limit(300)
+      .onSnapshot((snap) => setSolicitudes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {});
+    return unsub;
+  }, []);
+
+  // Artículo+depósito que ya están pedidos en una solicitud pendiente
+  const enSolicitud = useMemo(() => {
+    const m = {};
+    solicitudes.filter((s) => s.estado === 'pendiente').forEach((s) => (s.detalle || []).forEach((d) => {
+      m[`${d.insumoId}_${d.depositoId}`] = s.codigo;
+    }));
+    return m;
+  }, [solicitudes]);
+
+  const todas = useMemo(
+    () => calcularFaltantes({ insumos, depositosVisiblesList, stock, categorias, incluirProximos }),
+    [insumos, depositosVisiblesList, stock, categorias, incluirProximos],
+  );
+  const filas = todas
+    .filter((f) => filtraCategoria(f, filtroCategoria))
+    .filter((f) => !filtroDeposito || f.deposito.id === filtroDeposito)
+    .filter((f) => !busqueda || f.insumo.nombre.toLowerCase().includes(busqueda.toLowerCase()));
+
+  // Agrupado por categoría
+  const grupos = [];
+  filas.forEach((f) => {
+    let g = grupos[grupos.length - 1];
+    if (!g || g.nombre !== f.categoriaNombre) { g = { nombre: f.categoriaNombre, filas: [] }; grupos.push(g); }
+    g.filas.push(f);
+  });
+
+  function toggle(clave) {
+    setSeleccion((s) => { const n = new Set(s); if (n.has(clave)) n.delete(clave); else n.add(clave); return n; });
+  }
+  function toggleGrupo(g) {
+    const todasMarcadas = g.filas.every((f) => seleccion.has(f.clave));
+    setSeleccion((s) => { const n = new Set(s); g.filas.forEach((f) => (todasMarcadas ? n.delete(f.clave) : n.add(f.clave))); return n; });
+  }
+  const seleccionadas = todas.filter((f) => seleccion.has(f.clave));
+  const pendientes = solicitudes.filter((s) => s.estado === 'pendiente').length;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1>Reposición</h1>
+          <p>{L.p('insumo')} en o por debajo del stock mínimo, por categoría, y solicitudes de reposición.</p>
+        </div>
+        {tab === 'reponer' && puedeSolicitar && (
+          <button className="btn btn-accent" disabled={seleccionadas.length === 0} onClick={() => setModalSolicitud(true)}>
+            Generar solicitud{seleccionadas.length ? ` (${seleccionadas.length})` : ''}
+          </button>
+        )}
+      </div>
+
+      {aviso && (
+        <div className="card" style={{ marginBottom: 14, padding: '10px 14px', borderColor: 'var(--accent)', fontSize: 13.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            ✓ {aviso.texto}
+            {aviso.codigo && <BotonComprobante tipo={aviso.tipo} codigo={aviso.codigo} etiqueta="Imprimir" estilo={{ padding: '4px 10px', fontSize: 12 }} />}
+          </span>
+          <a href="#" onClick={(e) => { e.preventDefault(); setAviso(null); }} style={{ color: 'var(--text-muted)' }}>cerrar</a>
+        </div>
+      )}
+
+      <div className="tabs">
+        <div className={`tab ${tab === 'reponer' ? 'active' : ''}`} onClick={() => setTab('reponer')}>Para reponer ({todas.filter((f) => f.nivel === 'bajo').length})</div>
+        <div className={`tab ${tab === 'solicitudes' ? 'active' : ''}`} onClick={() => setTab('solicitudes')}>Solicitudes{pendientes ? ` (${pendientes} pendiente${pendientes === 1 ? '' : 's'})` : ''}</div>
+      </div>
+
+      {tab === 'reponer' && (
+        <React.Fragment>
+          <div className="filters-row">
+            <SelectorCategoria categorias={categorias} valor={filtroCategoria} onChange={setFiltroCategoria} />
+            {depositosVisiblesList.length > 1 && (
+              <select value={filtroDeposito} onChange={(e) => setFiltroDeposito(e.target.value)}>
+                <option value="">{L.todos('deposito')}</option>
+                {depositosVisiblesList.map((d) => <option key={d.id} value={d.id}>{d.nombre}</option>)}
+              </select>
+            )}
+            <input placeholder={`Buscar ${L.sl('insumo')}...`} value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <input type="checkbox" checked={incluirProximos} onChange={(e) => setIncluirProximos(e.target.checked)} />
+              Incluir próximos al mínimo
+            </label>
+          </div>
+          <div className="table-wrap">
+            {filas.length === 0 ? (
+              <EmptyState text={todas.length === 0 ? `No hay ${L.pl('insumo')} para reponer. (Solo se controlan los que tienen stock mínimo mayor a 0.)` : 'No hay resultados para este filtro.'} />
+            ) : (
+              <table>
+                <thead>
+                  <tr><th></th><th></th><th>{L.s('insumo')}</th><th>{L.s('deposito')}</th><th>Stock</th><th>Mínimo</th><th>Faltante</th><th>Sugerido</th><th style={{ width: 130 }}>A reponer</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {grupos.map((g) => (
+                    <React.Fragment key={g.nombre}>
+                      <tr style={{ background: '#F5F6F9' }}>
+                        <td><input type="checkbox" checked={g.filas.every((f) => seleccion.has(f.clave))} onChange={() => toggleGrupo(g)} title="Marcar toda la categoría" /></td>
+                        <td colSpan={9} style={{ fontWeight: 600, fontSize: 13 }}>{g.nombre} <span className="hint" style={{ fontWeight: 400 }}>· {g.filas.length} {g.filas.length === 1 ? L.sl('insumo') : L.pl('insumo')}</span></td>
+                      </tr>
+                      {g.filas.map((f) => (
+                        <tr key={f.clave}>
+                          <td><input type="checkbox" checked={seleccion.has(f.clave)} onChange={() => toggle(f.clave)} /></td>
+                          <td style={{ width: 44 }}><MiniaturaArticulo insumo={f.insumo} tamano={30} /></td>
+                          <td>{f.insumo.nombre}</td>
+                          <td>{f.deposito.nombre}</td>
+                          <td className="qty"><span className={`bin-tag ${f.nivel === 'bajo' ? 'low' : 'mid'}`}>{f.cantidad} {f.insumo.unidadMedida}</span></td>
+                          <td className="qty">{f.minimo}</td>
+                          <td className="qty">{f.faltante || '-'}</td>
+                          <td className="qty">{f.sugerido}</td>
+                          <td>
+                            <input
+                              type="number" min="0" step="0.01" style={{ width: 100 }}
+                              value={cantidades[f.clave] != null ? cantidades[f.clave] : String(f.sugerido)}
+                              onChange={(e) => { setCantidades({ ...cantidades, [f.clave]: e.target.value }); if (!seleccion.has(f.clave)) toggle(f.clave); }}
+                            />
+                          </td>
+                          <td>{enSolicitud[f.clave] && <span className="bin-tag mid" title="Ya está pedido en una solicitud pendiente">{enSolicitud[f.clave]}</span>}</td>
+                        </tr>
+                      ))}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          <div className="hint" style={{ marginTop: 8 }}>
+            Sugerido: lo que falta para llegar a {(CONFIG.reposicion.objetivo || 'alerta') === 'alerta' ? `${Number(CONFIG.insumos.factorAlertaMedia) || 1.5} × el mínimo (fuera de alerta)` : 'el mínimo'}. Podés cambiar la cantidad antes de generar la solicitud.
+          </div>
+        </React.Fragment>
+      )}
+
+      {tab === 'solicitudes' && (
+        <SolicitudesReposicionTabla usuario={usuario} solicitudes={solicitudes} onRecibir={(s) => setRecibir(s)} />
+      )}
+
+      {modalSolicitud && (
+        <NuevaSolicitudModal
+          usuario={usuario} filas={seleccionadas} cantidades={cantidades} proveedores={proveedores}
+          onClose={(codigo) => {
+            setModalSolicitud(false);
+            if (typeof codigo === 'string') {
+              setSeleccion(new Set());
+              setCantidades({});
+              setAviso({ texto: `Solicitud generada con el código ${codigo}.`, codigo, tipo: 'reposicion' });
+            }
+          }}
+        />
+      )}
+
+      {recibir && (
+        <RegistrarEntradaForm
+          usuario={usuario} insumos={insumos} depositos={depositos} proveedores={proveedores}
+          inicial={{
+            depositoId: (recibir.depositosIds || [])[0],
+            origenTexto: recibir.para || '',
+            referencia: recibir.codigo,
+            motivo: `Reposición ${recibir.codigo}`,
+            lineas: (recibir.detalle || [])
+              .filter((d) => d.depositoId === (recibir.depositosIds || [])[0])
+              .map((d) => ({ insumoTexto: d.insumoNombre, cantidad: String(d.cantidad) })),
+          }}
+          onClose={async (codigo) => {
+            const sol = recibir;
+            setRecibir(null);
+            if (typeof codigo === 'string') {
+              try {
+                await db.collection('solicitudesReposicion').doc(sol.id).update({
+                  estado: 'atendida', ingresoCodigo: codigo, fechaCambioEstado: hoyISO(), cambioEstadoPor: usuario.nombre || usuario.email,
+                });
+              } catch (err) { /* el ingreso ya quedó; la solicitud se puede marcar a mano */ }
+              setAviso({ texto: `Ingreso ${codigo} registrado; la solicitud ${sol.codigo} quedó atendida.`, codigo, tipo: 'ingreso' });
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 // Texto "origen / destino" de un movimiento: de dónde vino (ingreso) o a
 // quién se entregó (salida: sector + persona).
 function origenDestino(m) {
@@ -3234,6 +3747,7 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
                       <option value="entrada">Entradas (todas)</option>
                       <option value="salida">Salidas (todas)</option>
                       {Object.entries(TIPOS_OPERACION)
+                        .filter(([k]) => k !== 'reposicion') // no mueve stock
                         .filter(([k]) => (k !== 'compra' || moduloActivo('compras')) && ((k !== 'prestamo' && k !== 'devolucion') || conPrestamos))
                         .map(([k, v]) => <option key={k} value={`op:${k}`}>{v}</option>)}
                     </select>
@@ -5580,6 +6094,7 @@ function AppShell({ authUser, configuracion }) {
     case 'movimientos': contenido = <MovimientosView key={tabMovimientos || 'mov'} {...props} tabInicial={tabMovimientos} />; break;
     case 'compras': contenido = <ComprasView {...props} />; break;
     case 'insumos': contenido = <InsumosView {...props} />; break;
+    case 'reposicion': contenido = <ReposicionView {...props} />; break;
     case 'depositos': contenido = <DepositosView {...props} />; break;
     case 'sectores': contenido = <SectoresView {...props} />; break;
     case 'proveedores': contenido = <ProveedoresView {...props} />; break;
@@ -5591,7 +6106,7 @@ function AppShell({ authUser, configuracion }) {
     case 'usuarios': contenido = <UsuariosView depositos={depositos} />; break;
     case 'configuracion': contenido = <ConfiguracionView configuracion={configuracion} />; break;
     case 'miCuenta': contenido = <MiCuentaView usuario={usuario} depositos={depositos} />; break;
-    default: contenido = <DashboardView {...props} onIrAPrestamos={irAPrestamos} />;
+    default: contenido = <DashboardView {...props} onIrAPrestamos={irAPrestamos} onIrAReposicion={() => setVista('reposicion')} />;
   }
 
   return (

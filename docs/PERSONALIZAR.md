@@ -63,7 +63,7 @@ regional: { pais: 'PY', moneda: { codigo: 'USD', simbolo: 'US$', decimales: 2 } 
 
 ## `modulos`
 `compras`, `proveedores`, `sectores`, `reportes`, `tomaInventario`,
-`ajusteInventario`, `ubicaciones`, `prestamos` — `true`/`false`. Lo apagado desaparece del menú
+`ajusteInventario`, `ubicaciones`, `prestamos`, `reposicion` — `true`/`false`. Lo apagado desaparece del menú
 y no se consulta en Firestore.
 
 Reglas automáticas:
@@ -121,12 +121,22 @@ textos: {
 Con `modulos.prestamos: false` desaparecen los botones "+ Préstamo" /
 "+ Devolución", la pestaña y el bloque del Panel general.
 
+## `reposicion`
+
+| Campo | Default | Uso |
+|---|---|---|
+| `objetivo` | `'alerta'` | Cantidad sugerida a reponer: `'alerta'` = hasta mínimo × `insumos.factorAlertaMedia` (sale de la alerta amarilla); `'minimo'` = solo hasta el mínimo. |
+
+Solo se controlan los artículos con **stock mínimo mayor a 0**. Con
+`modulos.reposicion: false` desaparece la página (el Panel general sigue
+mostrando lo que está bajo el mínimo).
+
 ## `codigos`
 
 Cada operación recibe un código correlativo propio, con numeración separada
 por tipo: `digitos` (default 5) y `prefijos` (default `ingreso: 'ING'`,
 `salida: 'SAL'`, `prestamo: 'PRE'`, `devolucion: 'DEV'`, `ajuste: 'AJU'`,
-`compra: 'COM'`, `anulacion: 'ANU'`). Cambiar un prefijo no modifica los
+`compra: 'COM'`, `anulacion: 'ANU'`, `reposicion: 'REP'`). Cambiar un prefijo no modifica los
 códigos ya emitidos.
 
 ## `ubicaciones`

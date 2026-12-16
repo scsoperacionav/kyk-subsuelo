@@ -81,6 +81,9 @@ Ver la sección "Estructura" del `README.md`. Lo propio de cada empresa vive en 
 ### Eliminar operaciones (Admin)
 Desde Movimientos el Administrador puede eliminar una operación completa (por código): se borran sus movimientos y comprobantes, se revierte el stock en una transacción y queda registro en `eliminaciones` (pestaña "Eliminados"). Préstamo → arrastra sus devoluciones; devolución → el préstamo vuelve a quedar pendiente por esa cantidad. No se permite si el stock quedaría negativo. Para corregir operaciones reales se recomienda "Anular" (deja rastro en el historial).
 
+### Reposición
+Página con los artículos en o por debajo del mínimo (mínimo > 0), agrupados por categoría, con cantidad sugerida editable. Genera solicitudes `REP-xxxxx` (colección `solicitudesReposicion`: detalle con stock al pedir, mínimo y cantidad; estado pendiente / atendida / anulada), imprimibles en A4. "Recibir" abre el Ingreso precargado y marca la solicitud como atendida con el código del ingreso. La solicitud no mueve stock.
+
 ### Mi cuenta
 Cualquier usuario ve sus datos y cambia su contraseña (confirma la actual con `reauthenticateWithCredential` y luego `updatePassword`). También tiene "Cerrar sesión", accesible en el celular.
 
@@ -135,6 +138,7 @@ Los usuarios además tienen **depósitos asignados**: un Encargado típicamente 
 | `configuracion` | `empresa`: nombre y logo cargados por el Admin — **lectura pública** | Editable (Admin) |
 | `prestamos` | Préstamo: depósito, sector, fechas, días, entregado a, detalle con devuelto; estado/abierto | Solo se actualiza lo devuelto |
 | `devoluciones` | Devolución (total o parcial) de un préstamo | **Inmutable** (salvo eliminación por Admin) |
+| `solicitudesReposicion` | Solicitud de reposición: detalle, a quién, estado e ingreso con que se recibió | Solo cambia el estado |
 | `eliminaciones` | Auditoría de operaciones eliminadas (quién, cuándo, motivo, líneas) | Solo se crea |
 | `ubicaciones` | Artículo + lugar (depósito/piso/rack/fila/columna), cantidad, observación — **lectura pública** | Editable |
 | `pisos`, `racks`, `filas`, `columnas` | Catálogos de lugares para las ubicaciones | Editable |
@@ -161,7 +165,7 @@ Las colecciones inmutables (`movimientos`, `facturasCompra`, `salidas`, `entrada
 
 ## 9. Versión actual
 
-- `APP_VERSION` en `js/app.js`: **2.7.1** (Mi cuenta: cambio de contraseña). Ver `VERSIONADO.md`.
+- `APP_VERSION` en `js/app.js`: **2.8.0** (Reposición y filtro por categoría en el Panel). Ver `VERSIONADO.md`.
 - Historial completo: `CHANGELOG.md`.
 
 ## 10. Aprendizajes y decisiones de diseño clave

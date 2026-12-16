@@ -37,6 +37,7 @@ const MODULOS = [
   ['ajusteInventario', 'Ajuste de inventario'],
   ['ubicaciones', 'Ubicaciones físicas de artículos (rack/fila/columna) con etiqueta QR'],
   ['prestamos', 'Préstamos y devoluciones (con vencimiento y devolución parcial)'],
+  ['reposicion', 'Reposición (artículos bajo el mínimo y solicitudes de reposición)'],
 ];
 
 const args = argv.slice(2);
