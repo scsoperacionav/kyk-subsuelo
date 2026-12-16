@@ -3,6 +3,28 @@
 Todas las versiones y qué cambió en cada una. El número de versión visible en
 el pie del menú lateral de la app corresponde a la última entrada de acá.
 
+## [2.8.1] - 2026-12-16 — Tablas sin barra de desplazamiento
+- La página usa **todo el ancho de la pantalla** (antes se cortaba en 1200 px
+  y sobraba espacio a la derecha).
+- En las tablas, los textos largos (nombres, ubicaciones, motivos, personas)
+  **bajan a una segunda línea** en vez de estirar la tabla. Códigos,
+  cantidades, fechas, etiquetas y botones siguen en una sola línea.
+- **Ubicación en dos renglones**: el depósito arriba y el lugar debajo
+  (RACK · FILA · COLUMNA), en Artículos y Ubicaciones. Si un artículo tiene
+  varias ubicaciones, van separadas.
+- **Artículos**: la columna Subcategoría solo aparece si algún artículo la
+  tiene; la unidad va junto al mínimo ("10 unidad").
+- **Movimientos**: fecha y hora en dos renglones, espaciado más compacto, y
+  los filtros ya no ensanchan las columnas.
+- Los botones del encabezado no se parten en dos líneas y, si no entran, bajan
+  a otra fila.
+- Las celdas con botones (Editar, Eliminar, PDF…) quedan alineadas con la fila
+  (antes se desfasaban cuando la fila era alta).
+- Resultado: Artículos, Ubicaciones y Reposición entran completas sin barra en
+  una notebook (1366 px). Movimientos entra completa desde ~1500 px; en
+  pantallas más chicas solo quedan afuera los botones Anular/Eliminar.
+- Reglas: sin cambios.
+
 ## [2.8.0] - 2026-12-16 — Reposición
 - **Panel general**: la tabla "Artículos por debajo del mínimo" tiene **filtro
   por categoría**, una columna Categoría y el botón "Ir a Reposición".

@@ -10,7 +10,7 @@ const { useState, useEffect, useMemo, useRef } = React;
 
 // Versión de la app: se actualiza a mano en cada tanda de cambios que se sube.
 // Ver CHANGELOG.md para el detalle de qué cambió en cada versión.
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '2.8.1';
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -638,6 +638,8 @@ function InsumosView({ usuario, insumos, categorias, ubicaciones = [] }) {
   }
 
   const visibles = insumos.filter((i) => !busqueda || i.nombre.toLowerCase().includes(busqueda.toLowerCase()));
+  // La columna Subcategoría solo se muestra si algún artículo la tiene cargada
+  const conSubcategorias = insumos.some((i) => i.subcategoria);
 
   return (
     <div>
@@ -665,7 +667,7 @@ function InsumosView({ usuario, insumos, categorias, ubicaciones = [] }) {
           <table>
             <thead>
               <tr>
-                <th></th><th>Nombre</th><th>Categoría</th><th>Subcategoría</th><th>Unidad</th><th>Mínimo</th>{conUbicaciones && <th>{L.s('ubicacion')}</th>}
+                <th></th><th>Nombre</th><th>Categoría</th>{conSubcategorias && <th>Subcategoría</th>}<th>Mínimo</th>{conUbicaciones && <th>{L.s('ubicacion')}</th>}
                 {puedeEscribir && <th></th>}
               </tr>
             </thead>
@@ -673,19 +675,20 @@ function InsumosView({ usuario, insumos, categorias, ubicaciones = [] }) {
               {visibles.map((i) => (
                 <tr key={i.id}>
                   <td style={{ width: 48 }}><MiniaturaArticulo insumo={i} onClick={i.fotoMini ? () => setVerFoto(i) : undefined} /></td>
-                  <td>{i.nombre}</td>
+                  <td style={{ minWidth: 180 }}>{i.nombre}</td>
                   <td>{nombreCategoria(i.categoriaId)}</td>
-                  <td>{i.subcategoria || '-'}</td>
-                  <td>{i.unidadMedida}</td>
-                  <td className="qty">{i.stockMinimo}</td>
+                  {conSubcategorias && <td>{i.subcategoria || '-'}</td>}
+                  <td className="qty">{i.stockMinimo} <span style={{ color: 'var(--text-muted)' }}>{i.unidadMedida}</span></td>
                   {conUbicaciones && (
-                    <td style={{ fontSize: 12 }}>
-                      {(ubicacionesPorArticulo[i.id] || []).map((u) => <div key={u.id}>{textoUbicacion(u)}</div>)}
+                    <td style={{ fontSize: 13, minWidth: 170 }}>
+                      {(ubicacionesPorArticulo[i.id] || []).map((u, idx) => (
+                        <div key={u.id} style={idx > 0 ? { marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--border)' } : undefined}><UbicacionTexto u={u} /></div>
+                      ))}
                       {!(ubicacionesPorArticulo[i.id] || []).length && <span style={{ color: 'var(--text-muted)' }}>Sin asignar</span>}
                     </td>
                   )}
                   {puedeEscribir && (
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setModalInsumo(i)}>Editar</button>
                       <button className="btn btn-danger" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => eliminarInsumo(i)}>Eliminar</button>
                     </td>
@@ -788,7 +791,7 @@ function DepositosView({ usuario, depositos, stock }) {
                   <td>{d.nombre}</td>
                   <td>{d.direccion || '-'}</td>
                   {(puedeEscribir || puedeEliminar) && (
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       {puedeEscribir && <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setModal(d)}>Editar</button>}
                       {puedeEliminar && <button className="btn btn-danger" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => eliminarDeposito(d)}>Eliminar</button>}
                     </td>
@@ -869,7 +872,7 @@ function SectoresView({ usuario, sectores }) {
                 <tr key={s.id}>
                   <td>{s.nombre}</td>
                   {puedeEscribir && (
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setModal(s)}>Editar</button>
                       <button className="btn btn-danger" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => eliminar(s)}>Eliminar</button>
                     </td>
@@ -969,7 +972,7 @@ function ProveedoresView({ usuario, proveedores }) {
                   <td>{p.telefono || '-'}</td>
                   <td>{p.email || '-'}</td>
                   {puedeEscribir && (
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setModal(p)}>Editar</button>
                       <button className="btn btn-danger" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => eliminar(p)}>Eliminar</button>
                     </td>
@@ -1398,14 +1401,14 @@ function SalidasRegistradasTabla({ usuario, configuracion }) {
             {visibles.map((s) => (
               <tr key={s.id}>
                 <td className="qty" style={{ fontSize: 12 }}>{s.codigo || '-'}</td>
-                <td>{s.fecha}</td>
+                <td className="nowrap">{s.fecha}</td>
                 <td>{s.depositoNombre}</td>
                 {conSectores && <td>{s.sectorNombre || '-'}</td>}
                 <td className="qty">{(s.detalle || []).length}</td>
                 <td>{s.motivo || '-'}</td>
                 <td>{s.solicitante || '-'}</td>
                 <td>{s.usuarioNombre}</td>
-                <td style={{ display: 'flex', gap: 6 }}>
+                <td className="acciones">
                   <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVerSalida(s)}>Ver</button>
                   <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => exportarSalidaPDF(s, configuracion)}>PDF</button>
                 </td>
@@ -1728,14 +1731,14 @@ function EntradasRegistradasTabla({ usuario }) {
             {visibles.map((e) => (
               <tr key={e.id}>
                 <td className="qty" style={{ fontSize: 12 }}>{e.codigo || '-'}</td>
-                <td>{e.fecha}</td>
+                <td className="nowrap">{e.fecha}</td>
                 <td>{e.depositoNombre}</td>
                 <td>{e.origen || '-'}</td>
                 <td>{e.referencia || '-'}</td>
                 <td className="qty">{(e.detalle || []).length}</td>
                 <td>{e.motivo || '-'}</td>
                 <td>{e.usuarioNombre}</td>
-                <td style={{ display: 'flex', gap: 6 }}>
+                <td className="acciones">
                   <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVerEntrada(e)}>Ver</button>
                   <BotonComprobante tipo="ingreso" cabecera={e} />
                 </td>
@@ -2199,7 +2202,7 @@ function PrestamoDetalleModal({ prestamo, usuario, onDevolver, onClose }) {
               {devoluciones.map((d) => (
                 <tr key={d.id}>
                   <td className="qty" style={{ fontSize: 12 }}>{d.codigo}</td>
-                  <td>{fechaCorta(d.fecha)}</td>
+                  <td className="nowrap">{fechaCorta(d.fecha)}</td>
                   <td>{d.devueltoPor || '-'}</td>
                   <td style={{ fontSize: 12.5 }}>{(d.detalle || []).map((x) => `${x.cantidad} ${x.insumoNombre}`).join(', ')}</td>
                   <td style={{ fontSize: 12.5 }}>{d.observacion || '-'}</td>
@@ -2272,15 +2275,15 @@ function PrestamosTabla({ usuario, onDevolver }) {
                 return (
                   <tr key={p.id}>
                     <td className="qty" style={{ fontSize: 12 }}>{p.codigo}</td>
-                    <td>{fechaCorta(p.fechaPrestamo)}</td>
+                    <td className="nowrap">{fechaCorta(p.fechaPrestamo)}</td>
                     <td>{p.depositoNombre}</td>
                     <td>{p.sectorNombre || '-'}</td>
                     <td>{p.entregadoA || '-'}</td>
                     <td style={{ fontSize: 12.5 }}>{(p.detalle || []).map((l) => `${l.cantidad} ${l.insumoNombre}`).join(', ')}</td>
                     <td className="qty">{r.pendiente} / {r.total}</td>
-                    <td>{fechaCorta(p.fechaVencimiento)}</td>
+                    <td className="nowrap">{fechaCorta(p.fechaVencimiento)}</td>
                     <td><span className={`bin-tag ${sit.clase}`}>{sit.etiqueta}</span></td>
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVer(p)}>Ver</button>
                       <BotonComprobante tipo="prestamo" cabecera={p} />
                       {p.abierto && tienePermiso(usuario.rol, 'registrarMovimiento') && puedeOperarDeposito(usuario, p.depositoId) && (
@@ -2335,7 +2338,7 @@ function PanelPrestamos({ usuario, prestamosAbiertos, onIrAPrestamos }) {
                   <td style={{ fontSize: 12.5 }}>
                     {(p.detalle || []).filter((l) => pendienteLinea(l) > 0).map((l) => `${pendienteLinea(l)} ${l.insumoNombre}`).join(', ')}
                   </td>
-                  <td>{fechaCorta(p.fechaVencimiento)}</td>
+                  <td className="nowrap">{fechaCorta(p.fechaVencimiento)}</td>
                   <td><span className={`bin-tag ${sit.clase}`}>{sit.etiqueta}</span></td>
                 </tr>
               ))}
@@ -2581,7 +2584,7 @@ function EliminacionesTabla() {
           <tbody>
             {items.map((x) => (
               <tr key={x.id}>
-                <td>{formatFecha(x.fecha)}</td>
+                <td className="nowrap">{formatFecha(x.fecha)}</td>
                 <td>{x.descripcion}</td>
                 <td className="qty">{(x.lineas || []).length}</td>
                 <td>{x.motivo}</td>
@@ -3356,13 +3359,13 @@ function SolicitudesReposicionTabla({ usuario, solicitudes, onRecibir }) {
                 return (
                   <tr key={s.id}>
                     <td className="qty" style={{ fontSize: 12 }}>{s.codigo}</td>
-                    <td>{fechaCorta(s.fecha)}</td>
+                    <td className="nowrap">{fechaCorta(s.fecha)}</td>
                     <td>{(s.depositosNombres || []).join(', ')}</td>
                     <td>{s.para || '-'}</td>
                     <td className="qty">{(s.detalle || []).length}</td>
                     <td>{s.solicitante || s.usuarioNombre}</td>
                     <td><span className={`bin-tag ${est.clase}`}>{est.etiqueta}</span>{s.ingresoCodigo && <div className="hint">{s.ingresoCodigo}</div>}</td>
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVer(s)}>Ver</button>
                       <BotonComprobante tipo="reposicion" cabecera={s} />
                     </td>
@@ -3732,7 +3735,7 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
       {tab === 'movimientos' && (
         <div className="table-wrap">
           {movimientos.length === 0 ? <EmptyState text="No hay movimientos todavía." /> : (
-            <table>
+            <table className="tabla-compacta">
               <thead>
                 <tr><th>N°</th><th>Operación</th><th>Fecha</th><th>Tipo</th><th>{L.s('insumo')}</th><th>{L.s('deposito')}</th><th>Cantidad</th>{conSectores && <th>{L.s('sector')}</th>}<th>Origen / Entregado a</th>{conValores && <th>Gasto</th>}<th>Usuario</th><th>Motivo</th>{puedeAnular && <th></th>}</tr>
                 <tr className="filter-row">
@@ -3802,12 +3805,12 @@ function MovimientosView({ usuario, insumos, depositos, sectores, proveedores, s
                         )
                         : '-'}
                     </td>
-                    <td>{formatFecha(m.fecha)}</td>
+                    <td className="nowrap"><FechaHora valor={m.fecha} /></td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <span className={`bin-tag ${m.tipo === 'salida' ? 'low' : ''}`}>{etiquetaOperacion(m)}</span>
                       {idsAnulados.has(m.id) && <span className="role-badge" style={{ marginLeft: 6 }}>Anulado</span>}
                     </td>
-                    <td>{m.insumoNombre}</td>
+                    <td style={{ minWidth: 150 }}>{m.insumoNombre}</td>
                     <td>{m.depositoNombre}</td>
                     <td className="qty">{m.cantidad}</td>
                     {conSectores && <td>{m.sectorNombre || '-'}</td>}
@@ -4177,13 +4180,13 @@ function ComprasView({ usuario, insumos, depositos, proveedores }) {
               {facturas.map((f) => (
                 <tr key={f.id}>
                   <td className="qty" style={{ fontSize: 12 }}>{f.codigo || '-'}</td>
-                  <td>{f.fecha}</td>
+                  <td className="nowrap">{f.fecha}</td>
                   <td>{f.numeroFactura}</td>
                   <td>{f.proveedorNombre}</td>
                   <td>{f.depositoNombre}</td>
                   <td className="qty">{formatMoneda(f.total || 0)}</td>
                   <td>{f.usuarioNombre}</td>
-                  <td style={{ display: 'flex', gap: 6 }}>
+                  <td className="acciones">
                     <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVerFactura(f)}>Ver</button>
                     <BotonComprobante tipo="compra" cabecera={f} />
                   </td>
@@ -4587,12 +4590,12 @@ function AjusteInventarioView({ usuario, insumos, depositos, stock }) {
               {visibles.map((a) => (
                 <tr key={a.id}>
                   <td className="qty" style={{ fontSize: 12 }}>{a.codigo || '-'}</td>
-                  <td>{formatFecha(a.fecha)}</td>
+                  <td className="nowrap">{formatFecha(a.fecha)}</td>
                   <td>{a.depositoNombre}</td>
                   <td>{a.tipo === 'conteo_completo' ? 'Conteo completo' : 'Ajuste rápido'}</td>
                   <td className="qty">{(a.detalle || []).length}</td>
                   <td>{a.usuarioNombre}</td>
-                  <td style={{ display: 'flex', gap: 6 }}>
+                  <td className="acciones">
                     <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setVerAjuste(a)}>Ver</button>
                     <BotonComprobante tipo="ajuste" cabecera={a} />
                   </td>
@@ -4677,7 +4680,7 @@ function CatalogoSimpleView({ coleccion, clave, placeholder, items, puedeEscribi
                 <tr key={it.id}>
                   <td>{it.nombre}</td>
                   {puedeEscribir && (
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setModal(it)}>Editar</button>
                       <button className="btn btn-danger" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => eliminar(it)}>Eliminar</button>
                     </td>
@@ -4762,6 +4765,31 @@ function partesUbicacion(u) {
     if (ubicacionHabilitada(k)) out.push([L.s(k), u[`${k}Nombre`]]);
   });
   return out;
+}
+
+// Ubicación legible en dos renglones: depósito (negrita) y debajo el lugar
+function UbicacionTexto({ u }) {
+  const partes = partesUbicacion(u);
+  const deposito = partes[0] ? partes[0][1] : '';
+  const lugar = partes.slice(1).map(([, v]) => v).filter(Boolean).join(' · ');
+  return (
+    <div style={{ lineHeight: 1.35 }}>
+      <div style={{ fontWeight: 500 }}>{deposito || '-'}</div>
+      {lugar && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{lugar}</div>}
+    </div>
+  );
+}
+
+// Fecha y hora en dos renglones (ocupa la mitad de ancho en tablas con muchas columnas)
+function FechaHora({ valor }) {
+  if (!valor) return '-';
+  const d = valor.toDate ? valor.toDate() : new Date(valor);
+  return (
+    <div style={{ lineHeight: 1.3 }}>
+      <div>{d.toLocaleDateString(CONFIG.regional.locale, { day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
+      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{d.toLocaleTimeString(CONFIG.regional.locale, { hour: '2-digit', minute: '2-digit' })}</div>
+    </div>
+  );
 }
 
 function textoUbicacion(u) {
@@ -5217,9 +5245,9 @@ function UbicacionesView({ usuario, ubicaciones, insumos, depositos, pisos, rack
                     <td className="qty" style={{ fontSize: 12 }}>{u.codigo || '-'}</td>
                     <td>{nombreArticulo(u)}{!ins && <span className="role-badge" style={{ marginLeft: 6 }}>eliminado del catálogo</span>}</td>
                     <td className="qty">{u.cantidad != null ? `${u.cantidad} ${(ins && ins.unidadMedida) || u.articuloUnidad || ''}` : '-'}</td>
-                    <td style={{ fontSize: 12.5 }}>{textoUbicacion(u)}</td>
+                    <td style={{ fontSize: 12.5, minWidth: 160 }}><UbicacionTexto u={u} /></td>
                     <td style={{ fontSize: 12.5 }}>{u.descripcion || '-'}</td>
-                    <td style={{ display: 'flex', gap: 6 }}>
+                    <td className="acciones">
                       <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setModalQR(u)}>QR</button>
                       {puedeEscribir && puedeOperarDeposito(usuario, u.depositoId) && <button className="btn btn-outline" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => setModal(u)}>Editar</button>}
                       {puedeEliminar && <button className="btn btn-danger" style={{ padding: '5px 9px', fontSize: 12 }} onClick={() => eliminar(u)}>Quitar</button>}
@@ -5660,14 +5688,14 @@ function ReportesView({ usuario, insumos, depositos, sectores, stock, configurac
         )}
         {tab === 'historial' && (
           filasHistorial.length === 0 ? <EmptyState text="No hay movimientos para este filtro." /> : (
-            <table>
+            <table className="tabla-compacta">
               <thead><tr><th>N°</th><th>Operación</th><th>Fecha</th><th>Tipo</th><th>{L.s('insumo')}</th><th>{L.s('deposito')}</th><th>{L.s('sector')}</th><th>Cantidad</th><th>Origen / Entregado a</th>{CONFIG.controlValores && <th>Gasto</th>}<th>Usuario</th><th>Motivo</th></tr></thead>
               <tbody>
                 {filasHistorial.map((f, idx) => (
                   <tr key={idx}>
                     <td className="qty">{f.Numero || '-'}</td>
                     <td className="qty" style={{ fontSize: 12 }}>{f.Operacion || '-'}</td>
-                    <td>{f.Fecha}</td><td>{f.Tipo}</td><td>{f[L.s('insumo')]}</td><td>{f[L.s('deposito')]}</td><td>{f[L.s('sector')] || '-'}</td>
+                    <td className="nowrap">{f.Fecha}</td><td>{f.Tipo}</td><td>{f[L.s('insumo')]}</td><td>{f[L.s('deposito')]}</td><td>{f[L.s('sector')] || '-'}</td>
                     <td className="qty">{f.Cantidad}</td>
                     <td>{f['Origen / Entregado a'] || '-'}</td>
                     {CONFIG.controlValores && <td className="qty">{f.Gasto !== '' ? formatMoneda(f.Gasto) : '-'}</td>}
@@ -5910,7 +5938,7 @@ function UsuariosView({ depositos }) {
                   {u.rol === ROLES.ENCARGADO ? (u.depositosAsignados || []).map(nombreDeposito).join(', ') || '-' : L.todos('deposito').split(' ')[0]}
                 </td>
                 <td>{u.activo ? 'Sí' : 'No'}</td>
-                <td style={{ display: 'flex', gap: 6 }}>
+                <td className="acciones">
                   <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => setModalEditar(u)}>Editar</button>
                   <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => toggleActivo(u)}>
                     {u.activo ? 'Desactivar' : 'Activar'}

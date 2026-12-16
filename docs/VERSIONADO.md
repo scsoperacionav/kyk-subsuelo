@@ -22,8 +22,8 @@ lateral y en **Configuración → Configuración técnica**).
 3. Commit y etiqueta:
    ```bash
    git add .
-   git commit -m "v2.8.0 - Reposición"
-   git tag v2.8.0
+   git commit -m "v2.8.1 - Tablas sin barra de desplazamiento"
+   git tag v2.8.1
    git push && git push --tags
    ```
 4. (Opcional) En GitHub → **Releases → Draft a new release** → elegir la
@@ -53,5 +53,5 @@ Conviene llevar una tabla simple de qué versión tiene cada empresa:
 
 | Empresa | Repo | Proyecto Firebase | Versión | Reglas publicadas |
 |---|---|---|---|---|
-| Paris | paris-p4b | paris-p4b | 2.8.0 | (pendiente 2.8.0) |
-| KYK Subsuelo | kyk-subsuelo | kyk-subsuelo | 2.8.0 | (pendiente 2.8.0) |
+| Paris | paris-p4b | paris-p4b | 2.8.1 | (pendiente 2.8.0) |
+| KYK Subsuelo | kyk-subsuelo | kyk-subsuelo | 2.8.1 | (pendiente 2.8.0) |

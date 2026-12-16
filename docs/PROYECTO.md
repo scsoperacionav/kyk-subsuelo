@@ -165,7 +165,7 @@ Las colecciones inmutables (`movimientos`, `facturasCompra`, `salidas`, `entrada
 
 ## 9. Versión actual
 
-- `APP_VERSION` en `js/app.js`: **2.8.0** (Reposición y filtro por categoría en el Panel). Ver `VERSIONADO.md`.
+- `APP_VERSION` en `js/app.js`: **2.8.1** (tablas que se ajustan al ancho de la pantalla). Ver `VERSIONADO.md`.
 - Historial completo: `CHANGELOG.md`.
 
 ## 10. Aprendizajes y decisiones de diseño clave

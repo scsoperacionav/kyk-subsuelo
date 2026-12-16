@@ -170,8 +170,9 @@ button, input, select {
 
 .main {
   flex: 1;
+  min-width: 0;          /* deja que el contenido se ajuste al ancho disponible */
   padding: 28px 36px;
-  max-width: 1200px;
+  /* Sin ancho máximo: usa toda la pantalla (antes 1200px y sobraba espacio a la derecha) */
 }
 
 .page-header {
@@ -180,7 +181,9 @@ button, input, select {
   justify-content: space-between;
   margin-bottom: 22px;
   gap: 16px;
+  flex-wrap: wrap;          /* si no entran, los botones bajan a otra fila */
 }
+.page-header > div:not(:first-child) { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .page-header h1 {
   font-size: 22px;
@@ -199,6 +202,7 @@ button, input, select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   border-radius: var(--radius);
   border: 1px solid transparent;
   padding: 9px 14px;
@@ -269,11 +273,21 @@ button, input, select {
   max-width: 100%;
 }
 
-/* Que la tabla no se comprima de más cuando hay muchas columnas: fuerza el
-   ancho mínimo y deja que .table-wrap se encargue del scroll horizontal. */
-.table-wrap table {
-  min-width: max-content;
-}
+/* Las tablas se ajustan al ancho disponible: los textos largos (nombres,
+   ubicaciones, motivos) bajan a una segunda línea en vez de estirar la tabla.
+   Códigos, fechas, cantidades y etiquetas quedan en una sola línea.
+   Si aun así no entra (pantalla muy chica), .table-wrap muestra la barra. */
+.table-wrap table { min-width: 100%; }
+thead th { white-space: nowrap; }
+tbody td { white-space: normal; overflow-wrap: break-word; word-break: normal; }
+td.qty, td.nowrap, .bin-tag, .role-badge, td .btn { white-space: nowrap; overflow-wrap: normal; }
+tbody td input, tbody td select { min-width: 60px; }
+/* Celda con botones (Editar / Eliminar / PDF…): siguen en una línea y la celda
+   mantiene la altura y el borde de la fila */
+td.acciones { white-space: nowrap; width: 1%; }
+td.acciones > * + * { margin-left: 6px; }
+/* Tablas con muchas columnas (Movimientos, historial): espaciado más compacto */
+.tabla-compacta thead th, .tabla-compacta tbody td { padding-left: 9px; padding-right: 9px; }
 
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 
@@ -305,6 +319,8 @@ tbody tr:hover { background: #FAFAFC; }
 }
 .filter-row select, .filter-row input {
   width: 100%;
+  min-width: 70px;
+  max-width: 150px;         /* que un filtro con opciones largas no ensanche la columna */
   font-size: 12px;
   padding: 5px 6px;
   border: 1px solid var(--border);
